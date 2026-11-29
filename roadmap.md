@@ -1,5 +1,10 @@
 # Mobile redesign — practitioner dashboard
 
+## Activated staff patient forms
+- [x] Replace owner-only consent-list and form-request checks with existing active clinic-membership checks; leave clinic resolution and staff records unchanged
+- [x] Verify owner/active staff access and deny pending/revoked/unlinked/other-clinic accounts; all six permission tests and three consent-notification tests pass, live definitions/privileges verified, preview build OK
+- [ ] Verify through an activated staff session (sign-in approval declined)
+
 ## Service payment overrides
 - [x] Add clinic-default, custom-deposit and full-payment choices to service editing without changing existing settings
 - [x] Enforce service payment requirements in single and multi-service booking checkout
