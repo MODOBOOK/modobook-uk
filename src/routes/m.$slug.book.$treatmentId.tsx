@@ -1369,7 +1369,7 @@ function BookTreatmentPage() {
               </Label>
             </div>
           )}
-          {showPrices && (
+          {(
             <div className="sm:col-span-2">
               <DiscountCodeBox
                 appointmentDate={date}

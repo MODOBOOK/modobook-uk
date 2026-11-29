@@ -1651,7 +1651,7 @@ function MultiBookPage() {
                     </CardContent>
                   </Card>
                 )}
-                {showPrices && (
+                {(
                   <Card className="mb-6">
                     <CardContent className="p-4">
                       <DiscountCodeBox
