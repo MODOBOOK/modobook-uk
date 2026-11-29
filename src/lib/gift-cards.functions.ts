@@ -87,6 +87,23 @@ export const deleteGiftCard = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const cancelGiftCardPurchase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("gift_card_purchases")
+      .update({ status: "cancelled", remaining_amount: 0 })
+      .eq("id", data.id)
+      .eq("profile_id", context.userId)
+      .in("status", ["active", "pending"])
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!row) throw new Error("Gift card not found or already inactive");
+    return { ok: true };
+  });
+
 export const listMyGiftCardPurchases = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

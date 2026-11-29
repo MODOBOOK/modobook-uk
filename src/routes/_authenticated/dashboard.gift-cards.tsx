@@ -8,6 +8,7 @@ import {
   deleteGiftCard,
   listMyGiftCardPurchases,
   issueGiftCardManually,
+  cancelGiftCardPurchase,
 } from "@/lib/gift-cards.functions";
 import { getMyTreatments } from "@/lib/treatments.functions";
 import { listMyPackages } from "@/lib/packages.functions";
@@ -23,7 +24,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { ImageUploader } from "@/components/ImageUploader";
-import { Plus, Pencil, Trash2, Send, Gift, Copy, Check } from "lucide-react";
+import { Plus, Pencil, Trash2, Send, Gift, Copy, Check, Ban } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/dashboard/gift-cards")({
@@ -462,6 +463,24 @@ function IssueDialog({ card, onClose, onIssued }: { card: GiftCard; onClose: () 
 
 function PurchasesTable({ rows }: { rows: Array<Record<string, unknown>> }) {
   const [copied, setCopied] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const cancelFn = useServerFn(cancelGiftCardPurchase);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  async function handleCancel(r: Record<string, unknown>) {
+    const code = String(r.code ?? "");
+    const bal = Number(r.remaining_amount ?? 0).toFixed(2);
+    if (!confirm(`Cancel gift card ${code}?\n\nThe remaining balance (£${bal}) will be set to £0.00 and the code can no longer be used. Any refund must be made separately in Stripe.`)) return;
+    setCancelling(String(r.id));
+    try {
+      await cancelFn({ data: { id: String(r.id) } });
+      toast.success(`Gift card ${code} cancelled`);
+      qc.invalidateQueries({ queryKey: ["my-gift-card-purchases"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setCancelling(null);
+    }
+  }
   if (rows.length === 0) {
     return <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No gift cards sold yet.</CardContent></Card>;
   }
@@ -478,6 +497,7 @@ function PurchasesTable({ rows }: { rows: Array<Record<string, unknown>> }) {
               <th className="px-3 py-2">Remaining</th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2">Created</th>
+              <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -496,6 +516,13 @@ function PurchasesTable({ rows }: { rows: Array<Record<string, unknown>> }) {
                   <td className="px-3 py-2">£{Number(r.remaining_amount ?? 0).toFixed(2)}</td>
                   <td className="px-3 py-2"><Badge variant={r.status === "active" ? "default" : "secondary"}>{String(r.status ?? "")}</Badge></td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{r.created_at ? new Date(String(r.created_at)).toLocaleDateString() : ""}</td>
+                  <td className="px-3 py-2 text-right">
+                    {(r.status === "active" || r.status === "pending") && (
+                      <Button size="sm" variant="ghost" className="text-destructive" disabled={cancelling === String(r.id)} onClick={() => handleCancel(r)}>
+                        <Ban className="mr-1 h-3.5 w-3.5" /> {cancelling === String(r.id) ? "Cancelling…" : "Cancel"}
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               );
             })}
