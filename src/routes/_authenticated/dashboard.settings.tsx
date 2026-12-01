@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { SaveReminder } from "@/components/SaveReminder";
+import { ClinicDataExportCard } from "@/components/ClinicDataExportCard";
 import { PLATFORM_FEE_LABEL, PLATFORM_FEE_DESCRIPTION, PLATFORM_FEE_PERCENT, PLATFORM_FEE_FIXED_CENTS } from "@/lib/platform-fee";
 
 
@@ -624,6 +625,8 @@ const [saving, setSaving] = useState(false);
           </div>
         </CardContent>
       </Card>
+
+      {profile.__is_owner !== false && <ClinicDataExportCard />}
 
       <div className="sticky bottom-20 z-10 flex justify-end lg:bottom-4">
         <Button onClick={save} disabled={saving} size="lg" className="shadow-luxe">

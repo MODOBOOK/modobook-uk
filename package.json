@@ -84,6 +84,7 @@
     "input-otp": "^1.4.2",
     "isomorphic-dompurify": "^3.18.0",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^0.575.0",
     "pdfjs-dist": "5.4.624",
     "react": "^19.2.0",
