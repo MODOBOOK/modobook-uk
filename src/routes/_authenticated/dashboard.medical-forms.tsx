@@ -117,7 +117,7 @@ function FormsPage() {
 
   async function refresh() {
     const [f, c] = await Promise.all([fetchForms(), fetchCats()]);
-    setForms(f as Form[]);
+    setForms(f as unknown as Form[]);
     setCats(c as Cat[]);
     setLoading(false);
   }

@@ -38,6 +38,74 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+
+type FormEl = { id: string; type: string; label?: string; text?: string };
+
+function formElements(schema: any): FormEl[] {
+  if (!schema) return [];
+  if (Array.isArray(schema.steps)) return schema.steps.flatMap((st: any) => st.elements ?? []);
+  if (Array.isArray(schema.elements)) return schema.elements;
+  return [];
+}
+
+function answerText(v: unknown): string {
+  if (v == null || v === "") return "—";
+  if (Array.isArray(v)) return v.length ? v.join(", ") : "None of the above";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "string" && v.startsWith("data:image")) return "[Signature captured]";
+  if (typeof v === "object") return "dataUrl" in (v as any) ? "[Signature captured]" : JSON.stringify(v);
+  return String(v).trim();
+}
+
+/** Medical form response as readable "question: answer" lines. */
+function formQA(response: any, schema: any): Array<[string, string]> {
+  if (!response || typeof response !== "object") return [];
+  const els = formElements(schema);
+  const seen = new Set<string>();
+  const out: Array<[string, string]> = [];
+  for (const el of els) {
+    if (!(el.id in response)) continue;
+    seen.add(el.id);
+    out.push([(el.label || el.text || "Question").trim(), answerText(response[el.id])]);
+  }
+  for (const [k, v] of Object.entries(response)) if (!seen.has(k)) out.push([k, answerText(v)]);
+  return out;
+}
+
+function fmtWhen(d?: string | null) {
+  if (!d) return "";
+  try { return new Date(d).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" }); } catch { return String(d); }
+}
+
+function consentText(t: any): string {
+  if (!t) return "";
+  const parts: string[] = [];
+  if (t.summary) parts.push(String(t.summary));
+  for (const sec of (Array.isArray(t.sections) ? t.sections : [])) {
+    parts.push(`\n${sec.title ?? ""}`.trimEnd());
+    if (sec.body) parts.push(String(sec.body));
+    for (const b of sec.bullets ?? []) parts.push(`  • ${b}`);
+  }
+  if (!parts.length && t.body_markdown) parts.push(String(t.body_markdown));
+  return parts.join("\n");
+}
+
+function medicalHistoryText(data: any): string {
+  if (!data || typeof data !== "object") return String(data ?? "");
+  const lines: string[] = [];
+  const walk = (obj: any, prefix: string) => {
+    for (const [k, v] of Object.entries(obj)) {
+      const label = `${prefix}${k.replace(/_/g, " ")}`;
+      if (v && typeof v === "object" && !Array.isArray(v) && !("dataUrl" in (v as any))) walk(v, `${label} › `);
+      else lines.push(`${label}: ${answerText(v)}`);
+    }
+  };
+  walk(data, "");
+  return lines.join("\n");
+}
+
+const RULE = "==================================================";
+
 export function ClinicDataExportCard() {
   const fetchExport = useServerFn(getClinicExport);
   const [busy, setBusy] = useState(false);
@@ -90,8 +158,21 @@ export function ClinicDataExportCard() {
         d.notes.map((n) => ({ ...n, patient: clientName(n.client_id), has_face_map: n.face_map ? "yes" : "no" })),
         ["patient", "created_at", "updated_at", "body", "visible_to_patient", "has_face_map"],
       ));
-      zip.file("consents.csv", toCsv(d.consents.map((c) => ({ ...c, patient: clientName(c.client_id) })), ["patient", "status", "signature_name", "signed_at", "created_at"]));
-      zip.file("medical-forms.csv", toCsv(d.forms.map((f) => ({ ...f, patient: clientName(f.client_id) })), ["patient", "status", "submitted_at", "response", "created_at"]));
+      const consentTpl = byId(d.consentTemplates ?? []);
+      const formTpl = byId(d.formTemplates ?? []);
+      zip.file("consents.csv", toCsv(
+        d.consents.map((c) => ({ ...c, patient: clientName(c.client_id), form: consentTpl.get(c.consent_template_id)?.name ?? "" })),
+        ["patient", "form", "status", "signature_name", "signed_at", "created_at"],
+      ));
+      zip.file("medical-forms.csv", toCsv(
+        d.forms.map((f) => ({
+          ...f,
+          patient: clientName(f.client_id),
+          form: formTpl.get(f.template_id)?.name ?? "",
+          answers: formQA(f.response, formTpl.get(f.template_id)?.schema).map(([q, a]) => `${q}: ${a}`).join("\n"),
+        })),
+        ["patient", "form", "status", "submitted_at", "answers", "created_at"],
+      ));
       zip.file("medications.csv", toCsv(d.medications.map((m) => ({ ...m, patient: clientName(m.client_id) })), ["patient", "drug", "dose", "route", "frequency", "prescriber", "started_on", "stopped_on", "is_current", "notes"]));
       zip.file("prescriptions.csv", toCsv(d.prescriptions.map((p) => ({ ...p, patient: clientName(p.client_id) })), ["patient", "product", "strength", "dose", "form", "quantity", "route", "directions", "prescriber_name", "prescribed_on", "notes"]));
 
@@ -104,9 +185,23 @@ export function ClinicDataExportCard() {
           const maps = notes.filter((n) => n.face_map).map((n) => ({ date: n.created_at, note: n.body, face_map: n.face_map }));
           if (maps.length) zip.file(`${dir}/treatment-diagrams.json`, JSON.stringify(maps, null, 2));
         }
-        if (c.medical_form_data) zip.file(`${dir}/medical-history.json`, JSON.stringify(c.medical_form_data, null, 2));
+        if (c.medical_form_data) zip.file(`${dir}/medical-history.txt`, medicalHistoryText(c.medical_form_data));
         const forms = d.forms.filter((f) => f.client_id === c.id && f.response);
-        if (forms.length) zip.file(`${dir}/medical-forms.json`, JSON.stringify(forms.map((f) => ({ submitted_at: f.submitted_at, response: f.response })), null, 2));
+        if (forms.length) {
+          zip.file(`${dir}/medical-forms.txt`, forms.map((f) => {
+            const tpl = formTpl.get(f.template_id);
+            const qa = formQA(f.response, tpl?.schema).map(([q, a], i) => `${i + 1}. ${q}\n   ${a.replace(/\n/g, "\n   ")}`).join("\n\n");
+            return `${RULE}\nForm: ${tpl?.name ?? "Medical form"}\nSubmitted: ${fmtWhen(f.submitted_at ?? f.created_at)}\n${RULE}\n\n${qa}`;
+          }).join("\n\n\n"));
+        }
+        const consents = d.consents.filter((x) => x.client_id === c.id);
+        if (consents.length) {
+          zip.file(`${dir}/consents.txt`, consents.map((x) => {
+            const tpl = consentTpl.get(x.consent_template_id);
+            const signed = x.signed_at ? `Signed by ${x.signature_name || "patient"} on ${fmtWhen(x.signed_at)}` : `Not signed (status: ${x.status})`;
+            return `${RULE}\nConsent: ${tpl?.name ?? "Consent form"}\n${signed}\n${RULE}\n\n${consentText(tpl)}`;
+          }).join("\n\n\n"));
+        }
       }
 
       // Photos and documents

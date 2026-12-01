@@ -56,6 +56,18 @@ export const getClinicExport = createServerFn({ method: "POST" })
         allRows(supabase, "locations", "id,name,created_at", pid).catch(() => []),
       ]);
 
+    // Template wording so forms read as questions and consent text, not raw ids.
+    const consentIds = Array.from(new Set(consents.map((c) => c.consent_template_id).filter(Boolean)));
+    const formIds = Array.from(new Set(forms.map((f) => f.template_id).filter(Boolean)));
+    const [consentTemplates, formTemplates] = await Promise.all([
+      consentIds.length
+        ? supabase.from("consent_templates").select("id,name,summary,body_markdown,sections").in("id", consentIds).then((r: any) => r.data ?? [])
+        : Promise.resolve([]),
+      formIds.length
+        ? supabase.from("medical_form_templates").select("id,name,schema").in("id", formIds).then((r: any) => r.data ?? [])
+        : Promise.resolve([]),
+    ]);
+
     // Re-sign photo/document links (stored links may have expired); only this clinic's folder.
     const paths = files.map((f) => storagePath(f.url)).map((p) => (p && p.startsWith(`${pid}/`) ? p : null));
     const signed = new Map<string, string>();
@@ -75,5 +87,6 @@ export const getClinicExport = createServerFn({ method: "POST" })
 
     return JSON.parse(JSON.stringify({
       clients, appointments, treatments, notes, files: fileRows, consents, forms, medications, prescriptions, practitioners, locations,
+      consentTemplates, formTemplates,
     })) as Record<string, any[]>;
   });
