@@ -159,7 +159,6 @@ export function ClinicDataExportCard() {
         <CardDescription>
           Download everything for your clinic in one ZIP file: patients, appointments, treatments, clinical notes,
           consents, medical forms, treatment diagrams and all patient photos, organised into a folder per patient.
-          Only your clinic's records are included.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-3">
