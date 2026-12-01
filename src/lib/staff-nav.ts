@@ -17,6 +17,7 @@ export const OWNER_ONLY_ROUTES = [
   "/dashboard/staff",
   "/dashboard/associates",
   "/dashboard/room-rental",
+  "/dashboard/export",
 ];
 
 const PRACTITIONER_ROUTES = [

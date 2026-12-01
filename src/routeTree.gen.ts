@@ -81,6 +81,7 @@ import { Route as AuthenticatedDashboardDesignStudioRouteImport } from './routes
 import { Route as AuthenticatedDashboardDiscountsRouteImport } from './routes/_authenticated/dashboard.discounts'
 import { Route as AuthenticatedDashboardEmailsRouteImport } from './routes/_authenticated/dashboard.emails'
 import { Route as AuthenticatedDashboardExpensesRouteImport } from './routes/_authenticated/dashboard.expenses'
+import { Route as AuthenticatedDashboardExportRouteImport } from './routes/_authenticated/dashboard.export'
 import { Route as AuthenticatedDashboardFindPrescriberRouteImport } from './routes/_authenticated/dashboard.find-prescriber'
 import { Route as AuthenticatedDashboardFormAllocationRouteImport } from './routes/_authenticated/dashboard.form-allocation'
 import { Route as AuthenticatedDashboardGiftCardsRouteImport } from './routes/_authenticated/dashboard.gift-cards'
@@ -594,6 +595,12 @@ const AuthenticatedDashboardExpensesRoute =
   AuthenticatedDashboardExpensesRouteImport.update({
     id: '/expenses',
     path: '/expenses',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardExportRoute =
+  AuthenticatedDashboardExportRouteImport.update({
+    id: '/export',
+    path: '/export',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardFindPrescriberRoute =
@@ -1390,6 +1397,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/discounts': typeof AuthenticatedDashboardDiscountsRoute
   '/dashboard/emails': typeof AuthenticatedDashboardEmailsRoute
   '/dashboard/expenses': typeof AuthenticatedDashboardExpensesRoute
+  '/dashboard/export': typeof AuthenticatedDashboardExportRoute
   '/dashboard/find-prescriber': typeof AuthenticatedDashboardFindPrescriberRoute
   '/dashboard/form-allocation': typeof AuthenticatedDashboardFormAllocationRoute
   '/dashboard/gift-cards': typeof AuthenticatedDashboardGiftCardsRoute
@@ -1581,6 +1589,7 @@ export interface FileRoutesByTo {
   '/dashboard/discounts': typeof AuthenticatedDashboardDiscountsRoute
   '/dashboard/emails': typeof AuthenticatedDashboardEmailsRoute
   '/dashboard/expenses': typeof AuthenticatedDashboardExpensesRoute
+  '/dashboard/export': typeof AuthenticatedDashboardExportRoute
   '/dashboard/find-prescriber': typeof AuthenticatedDashboardFindPrescriberRoute
   '/dashboard/form-allocation': typeof AuthenticatedDashboardFormAllocationRoute
   '/dashboard/gift-cards': typeof AuthenticatedDashboardGiftCardsRoute
@@ -1776,6 +1785,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/discounts': typeof AuthenticatedDashboardDiscountsRoute
   '/_authenticated/dashboard/emails': typeof AuthenticatedDashboardEmailsRoute
   '/_authenticated/dashboard/expenses': typeof AuthenticatedDashboardExpensesRoute
+  '/_authenticated/dashboard/export': typeof AuthenticatedDashboardExportRoute
   '/_authenticated/dashboard/find-prescriber': typeof AuthenticatedDashboardFindPrescriberRoute
   '/_authenticated/dashboard/form-allocation': typeof AuthenticatedDashboardFormAllocationRoute
   '/_authenticated/dashboard/gift-cards': typeof AuthenticatedDashboardGiftCardsRoute
@@ -1976,6 +1986,7 @@ export interface FileRouteTypes {
     | '/dashboard/discounts'
     | '/dashboard/emails'
     | '/dashboard/expenses'
+    | '/dashboard/export'
     | '/dashboard/find-prescriber'
     | '/dashboard/form-allocation'
     | '/dashboard/gift-cards'
@@ -2167,6 +2178,7 @@ export interface FileRouteTypes {
     | '/dashboard/discounts'
     | '/dashboard/emails'
     | '/dashboard/expenses'
+    | '/dashboard/export'
     | '/dashboard/find-prescriber'
     | '/dashboard/form-allocation'
     | '/dashboard/gift-cards'
@@ -2361,6 +2373,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/discounts'
     | '/_authenticated/dashboard/emails'
     | '/_authenticated/dashboard/expenses'
+    | '/_authenticated/dashboard/export'
     | '/_authenticated/dashboard/find-prescriber'
     | '/_authenticated/dashboard/form-allocation'
     | '/_authenticated/dashboard/gift-cards'
@@ -3049,6 +3062,13 @@ declare module '@tanstack/react-router' {
       path: '/expenses'
       fullPath: '/dashboard/expenses'
       preLoaderRoute: typeof AuthenticatedDashboardExpensesRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/export': {
+      id: '/_authenticated/dashboard/export'
+      path: '/export'
+      fullPath: '/dashboard/export'
+      preLoaderRoute: typeof AuthenticatedDashboardExportRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
     '/_authenticated/dashboard/find-prescriber': {
@@ -4095,6 +4115,7 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardDiscountsRoute: typeof AuthenticatedDashboardDiscountsRoute
   AuthenticatedDashboardEmailsRoute: typeof AuthenticatedDashboardEmailsRoute
   AuthenticatedDashboardExpensesRoute: typeof AuthenticatedDashboardExpensesRoute
+  AuthenticatedDashboardExportRoute: typeof AuthenticatedDashboardExportRoute
   AuthenticatedDashboardFindPrescriberRoute: typeof AuthenticatedDashboardFindPrescriberRoute
   AuthenticatedDashboardFormAllocationRoute: typeof AuthenticatedDashboardFormAllocationRoute
   AuthenticatedDashboardGiftCardsRoute: typeof AuthenticatedDashboardGiftCardsRoute
@@ -4175,6 +4196,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardDiscountsRoute: AuthenticatedDashboardDiscountsRoute,
     AuthenticatedDashboardEmailsRoute: AuthenticatedDashboardEmailsRoute,
     AuthenticatedDashboardExpensesRoute: AuthenticatedDashboardExpensesRoute,
+    AuthenticatedDashboardExportRoute: AuthenticatedDashboardExportRoute,
     AuthenticatedDashboardFindPrescriberRoute:
       AuthenticatedDashboardFindPrescriberRoute,
     AuthenticatedDashboardFormAllocationRoute:

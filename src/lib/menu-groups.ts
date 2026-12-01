@@ -31,6 +31,7 @@ import {
   Stethoscope,
   Gift,
   Clock,
+  Download,
 } from "lucide-react";
 import type { ElementType } from "react";
 
@@ -167,6 +168,7 @@ export const menuGroups: MenuGroup[] = [
     blurb: "Booking rules, deposits & reminders",
     items: [
       { label: "Booking settings", description: "Notice, buffers, deposits, reminders & patient rules", to: "/dashboard/settings", icon: Shield, ...T.mocha },
+      { label: "Export", description: "Download all your clinic data, photos & records", to: "/dashboard/export", icon: Download, ...T.taupe },
     ],
   },
 ];
