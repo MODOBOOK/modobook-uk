@@ -6,6 +6,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getClinicExport } from "@/lib/clinic-export.functions";
+import { faceMapSvg, faceMapsHtml, hasMarks } from "@/lib/face-map-svg";
+import realisticFace from "@/assets/face-map-realistic.jpg";
+
+async function toDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(null); r.readAsDataURL(blob); });
+  } catch { return null; }
+}
 
 type Row = Record<string, any>;
 
@@ -177,13 +188,26 @@ export function ClinicDataExportCard() {
       zip.file("prescriptions.csv", toCsv(d.prescriptions.map((p) => ({ ...p, patient: clientName(p.client_id) })), ["patient", "product", "strength", "dose", "form", "quantity", "route", "directions", "prescriber_name", "prescribed_on", "notes"]));
 
       // Per-patient notes, face maps and medical history
+      const faceBg = await toDataUrl(realisticFace);
       for (const c of d.clients) {
         const dir = folders.get(c.id)!;
         const notes = d.notes.filter((n) => n.client_id === c.id);
         if (notes.length) {
           zip.file(`${dir}/notes.txt`, notes.map((n) => `${n.created_at}${n.visible_to_patient ? " (shared with patient)" : ""}\n${n.body ?? ""}`).join("\n\n----------\n\n"));
-          const maps = notes.filter((n) => n.face_map).map((n) => ({ date: n.created_at, note: n.body, face_map: n.face_map }));
-          if (maps.length) zip.file(`${dir}/treatment-diagrams.json`, JSON.stringify(maps, null, 2));
+          const maps = notes.filter((n) => hasMarks(n.face_map));
+          if (maps.length) {
+            const items = [];
+            for (const [i, n] of maps.entries()) {
+              const fm = n.face_map;
+              let bg: string | null = null;
+              if (fm?.bg === "upload" && fm?.bgUrl) bg = await toDataUrl(fm.bgUrl);
+              else if (fm?.bg !== "diagram") bg = faceBg;
+              const svg = faceMapSvg(fm, bg);
+              zip.file(`${dir}/treatment-diagrams/${String(n.created_at).slice(0, 10)}-${i + 1}.svg`, svg);
+              items.push({ date: n.created_at, note: n.body, svg, map: fm });
+            }
+            zip.file(`${dir}/treatment-diagrams.html`, faceMapsHtml(c.full_name ?? "Patient", items));
+          }
         }
         if (c.medical_form_data) zip.file(`${dir}/medical-history.txt`, medicalHistoryText(c.medical_form_data));
         const forms = d.forms.filter((f) => f.client_id === c.id && f.response);
