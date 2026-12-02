@@ -1,5 +1,9 @@
 # Mobile redesign — practitioner dashboard
 
+## Subscription cancellation access
+- [x] Keep dashboard and public booking access until the current subscription period ends; apply the cutoff to scheduled and recorded cancellations without changing payment-failure rules, prices or records
+- [x] 26 billing tests pass, including exact cancellation cutoffs and failed-payment precedence; live definitions verified and signed-in billing page renders without errors. No real subscription canceled; cancellation journey is covered by tests, not a live account change.
+
 ## All-account billing enforcement
 - [x] Synchronize the five verified canceled subscriptions without changing plans or patient records; all five live billing states return blocked
 - [x] Reconcile accessible accounts as well as locked accounts, including failed and recovered invoices; hourly sweep and billing page share ownership-checked, paginated reconciliation
