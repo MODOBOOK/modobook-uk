@@ -1,5 +1,9 @@
 # Mobile redesign — practitioner dashboard
 
+## NA Aesthetics subscription renewal
+- [ ] Enable the existing dashboard payment lock for NA Aesthetics only, retaining its legacy monthly plan
+- [ ] Test lock isolation and reopening after activation; verify the signed-in payment screen and renewal amount without charging
+
 ## Activated staff patient forms
 - [x] Replace owner-only consent-list and form-request checks with existing active clinic-membership checks; leave clinic resolution and staff records unchanged
 - [x] Verify owner/active staff access and deny pending/revoked/unlinked/other-clinic accounts; all six permission tests and three consent-notification tests pass, live definitions/privileges verified, preview build OK

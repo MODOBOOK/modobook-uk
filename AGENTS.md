@@ -37,3 +37,4 @@
 - Clinic data export (Settings → Export) is owner-only, scopes every query to the caller's clinic profile id and re-signs only files under that clinic's own clinic-assets folder; the ZIP is assembled in the browser. Why: exports must never contain another clinic's data.
 
 - Online payments add no MODO platform fee; platformFeeCents is a no-op and clinics bear standard Stripe fees. Why: Ryan removed the pass-on fee option (Dec 2026).
+- Individual subscription locks reuse practitioner_billing_status and PlatformBillingGate, retaining the existing plan and keeping billing reachable. Why: renewal must not change other clinics or remove patient records.

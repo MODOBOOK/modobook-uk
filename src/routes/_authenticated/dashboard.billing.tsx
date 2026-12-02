@@ -26,6 +26,14 @@ import { FREE_EXTRA_LOCATIONS } from "@/lib/free-locations";
 
 export const Route = createFileRoute("/_authenticated/dashboard/billing")({
   ssr: false,
+  head: () => ({ meta: [
+    { title: "Plan & billing | MODO" },
+    { name: "description", content: "Manage your MODO clinic subscription, renew your plan and view payment history." },
+    { property: "og:title", content: "Plan & billing | MODO" },
+    { property: "og:description", content: "Manage your MODO clinic subscription and payment history." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: BillingPage,
 });
 

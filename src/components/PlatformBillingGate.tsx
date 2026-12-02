@@ -34,11 +34,11 @@ export function PlatformBillingGate({ children }: { children: React.ReactNode })
     refetchInterval: (q) => ((q.state.data as Status | undefined)?.hasAccess === false ? 10_000 : false),
   });
 
-  const locked = Boolean(status) && !status!.hasAccess;
+  const locked = status?.hasAccess === false;
   const onPaymentPage = ALLOWED_WHEN_LOCKED.some((p) => pathname.startsWith(p));
 
   useEffect(() => {
-    if (locked && status!.state !== "suspended" && !onPaymentPage) {
+    if (locked && status?.state !== "suspended" && !onPaymentPage) {
       navigate({ to: "/dashboard/billing", replace: true });
     }
   }, [locked, onPaymentPage, status?.state]);
@@ -55,7 +55,7 @@ export function PlatformBillingGate({ children }: { children: React.ReactNode })
             <div className="flex-1 min-w-0">
               {status.state === "card_required"
                 ? "Add your card to start your free month. You won't be charged until your first month ends, and you can cancel any time before then."
-                : "Your account is locked because your trial has ended. Choose a plan below to unlock MODO again."}
+                : "Your MODO subscription needs renewing. Complete payment below to restore dashboard access. Your existing clinic records are preserved."}
             </div>
           </div>
           {children}
@@ -71,7 +71,7 @@ export function PlatformBillingGate({ children }: { children: React.ReactNode })
         <p className="text-muted-foreground mb-6">
           {status.state === "suspended"
             ? "Your MODO account has been suspended. Please contact support."
-            : "Your trial and grace period have ended. Choose a plan to continue using MODO."}
+            : "Renew your MODO subscription to restore dashboard access. Your existing clinic records are preserved."}
         </p>
         {status.state !== "suspended" && (
           <Button asChild size="lg">
