@@ -1,8 +1,9 @@
 # Mobile redesign — practitioner dashboard
 
 ## NA Aesthetics subscription renewal
-- [ ] Enable the existing dashboard payment lock for NA Aesthetics only, retaining its legacy monthly plan
-- [ ] Test lock isolation and reopening after activation; verify the signed-in payment screen and renewal amount without charging
+- [x] Enable the existing dashboard payment lock for NA Aesthetics only, retaining its legacy monthly plan; live status returns blocked
+- [x] Test lock isolation and reopening after activation (2 tests passed); verify Stripe's active £29.99 GBP monthly price and absence of a live replacement subscription; no charge taken
+- [ ] Verify the signed-in payment screen — NA Aesthetics sign-in approval declined
 
 ## Activated staff patient forms
 - [x] Replace owner-only consent-list and form-request checks with existing active clinic-membership checks; leave clinic resolution and staff records unchanged
