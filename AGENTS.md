@@ -35,3 +35,5 @@
 - Membership checkout completion runs syncMembershipCredits, and the plan editor defaults blank pot credit to the price for plans with no included treatments. Why: invoice.paid can arrive before the membership row exists and was dropped, leaving paid members at £0.
 - Patient-form RPCs use existing is_clinic_member checks (owner or active linked staff); never activate invitations or infer access from the practitioner roster. Why: completed forms must load for activated staff without granting pending accounts access.
 - Clinic data export (Settings → Export) is owner-only, scopes every query to the caller's clinic profile id and re-signs only files under that clinic's own clinic-assets folder; the ZIP is assembled in the browser. Why: exports must never contain another clinic's data.
+
+- Online payments add no MODO platform fee; platformFeeCents is a no-op and clinics bear standard Stripe fees. Why: Ryan removed the pass-on fee option (Dec 2026).

@@ -198,5 +198,6 @@ export const getInvoiceClinicProfile = createServerFn({ method: "GET" })
 
 async function feesAbsorbed(supabase: any, profileId: string): Promise<boolean> {
   const { data } = await supabase.from("profiles").select("payment_pass_fees_to_customer").eq("id", profileId).maybeSingle();
-  return !data?.payment_pass_fees_to_customer;
+  void data;
+  return true;
 }

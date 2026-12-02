@@ -78,7 +78,7 @@ const groups: FaqGroup[] = [
     items: [
       { q: "How do I get paid?", a: "Connect your Stripe account in Payments & payouts. Booking revenue goes to your Stripe balance and is paid out according to your Stripe schedule." },
       { q: "What are MODO's platform fees?", a: "MODO charges a monthly subscription after your free trial. You keep the full treatment revenue; MODO does not take a percentage of bookings." },
-      { q: "Can I send a payment link for extras?", a: "Yes — create a payment link from the Payments section. You can include the platform fee in the total and it appears on the invoice." },
+      { q: "Can I send a payment link for extras?", a: "Yes — create a payment link from the Payments section. Standard Stripe fees apply and come out of your payout." },
       { q: "Where do I update my subscription?", a: "Go to Plan & billing to view your package, add-ons and payment method." },
     ],
   },

@@ -63,7 +63,8 @@ export const getFeesAbsorbed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const profile = await getProfile(context.supabase, context.userId);
-    return { absorbed: !profile?.payment_pass_fees_to_customer };
+    void profile;
+    return { absorbed: true };
   });
 
 export const createPaymentLink = createServerFn({ method: "POST" })

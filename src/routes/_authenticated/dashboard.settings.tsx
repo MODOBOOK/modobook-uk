@@ -10,7 +10,6 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { SaveReminder } from "@/components/SaveReminder";
-import { PLATFORM_FEE_LABEL, PLATFORM_FEE_DESCRIPTION, PLATFORM_FEE_PERCENT, PLATFORM_FEE_FIXED_CENTS } from "@/lib/platform-fee";
 
 
 
@@ -315,63 +314,19 @@ const [saving, setSaving] = useState(false);
           )}
           <ToggleRow
             label="Klarna"
-            hint="Pay in 3 / pay later via Klarna. Same platform fee as every other method."
+            hint="Pay in 3 / pay later via Klarna."
             checked={s.payment_klarna_enabled}
             onChange={(v) => set("payment_klarna_enabled", v)}
           />
           <ToggleRow
             label="Clearpay"
-            hint="Buy-now-pay-later via Clearpay. Same platform fee as every other method."
+            hint="Buy-now-pay-later via Clearpay."
             checked={s.payment_clearpay_enabled}
             onChange={(v) => set("payment_clearpay_enabled", v)}
           />
-          <div className="rounded-md border p-3 space-y-3">
-            <div>
-              <div className="text-sm font-medium">Stripe platform fee — who pays?</div>
-              <p className="text-xs text-muted-foreground">
-                A fixed {PLATFORM_FEE_DESCRIPTION} Stripe fee on every online payment — card, Klarna and Clearpay
-                are all charged exactly the same. Cash / pay-in-clinic bookings and card-on-file
-                captures never carry a Stripe fee.
-              </p>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => set("payment_pass_fees_to_customer", false)}
-                className={`rounded-md border p-3 text-left text-sm transition ${
-                  s.payment_pass_fees_to_customer ? "opacity-70" : "border-primary bg-primary/5"
-                }`}
-              >
-                <div className="font-medium">I pay the Stripe fee</div>
-                <div className="text-xs text-muted-foreground">
-                  Client pays the advertised price. The Stripe fee comes out of your payout.
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => set("payment_pass_fees_to_customer", true)}
-                className={`rounded-md border p-3 text-left text-sm transition ${
-                  s.payment_pass_fees_to_customer ? "border-primary bg-primary/5" : "opacity-70"
-                }`}
-              >
-                <div className="font-medium">My client pays the Stripe fee</div>
-                <div className="text-xs text-muted-foreground">
-                  Shown as a separate "Stripe platform fee" line at checkout, on top of the price.
-                </div>
-              </button>
-            </div>
-            {s.payment_pass_fees_to_customer && (
-              <p className="text-xs text-muted-foreground">
-                Example: a £100 payment adds {`£${((100 * 100 * PLATFORM_FEE_PERCENT) / 100 / 100 + PLATFORM_FEE_FIXED_CENTS / 100).toFixed(2)}`} — the client pays{" "}
-                {`£${(100 + (100 * PLATFORM_FEE_PERCENT) / 100 + PLATFORM_FEE_FIXED_CENTS / 100).toFixed(2)}`}.
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              UK rules (Payment Services Regulations 2017) don't allow charging clients more for
-              paying by card or with Klarna / Clearpay, so this fee is always the same rate on
-              every method.
-            </p>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Standard Stripe processing fees apply to online payments and come out of your payout, as set by Stripe.
+          </p>
 
           {/* Deposit is now always required when Deposits is enabled — no toggle. */}
           <div className="rounded-xl border p-3 space-y-2">
