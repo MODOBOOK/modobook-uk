@@ -2,9 +2,10 @@
 
 ## Skinworx By Louise November payment
 - [x] Retried the saved card once for the £59.99 November invoice; Stripe declined it and the invoice remains open with £59.99 outstanding
-- [ ] Show the outstanding November invoice payment button on MODO
-- [ ] Arrange £59.99 recurring collection from 8 December without another charge today
-- [ ] Verify renewal amount/date, continued unpaid lock, and invoice/card recovery rules
+- [x] Add November invoice to billing history and prominent payment button in preview
+- [x] Configure live £59.99 monthly replacement subscription from 8 December 2026 at 18:59 UTC; creation invoice £0, no new payment taken
+- [x] Verify live unpaid £59.99 invoice/link, renewal date/amount and continued lock; 12 recovery/isolation/payment-lock tests pass, preview build OK
+- [ ] Verify Louise's signed-in payment screen — account access approval declined; prominent button and card-recovery changes await publishing
 
 ## NA Aesthetics subscription renewal
 - [x] Enable the existing dashboard payment lock for NA Aesthetics only, retaining its legacy monthly plan; live status returns blocked
