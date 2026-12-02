@@ -1128,6 +1128,9 @@ export const Route = createFileRoute("/api/public/stripe/webhook")({
                   console.error("[stripe-webhook] arrears email failed", e);
                 }
               } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
+                const { getStripeStable } = await import("@/lib/stripe.server");
+                const { syncRecoveryPaymentMethod } = await import("@/lib/subscription-recovery.server");
+                await syncRecoveryPaymentMethod(getStripeStable(), customerId);
                 // Clear past_due when the outstanding invoice is settled.
                 await supabaseAdmin
                   .from("practitioner_subscriptions")

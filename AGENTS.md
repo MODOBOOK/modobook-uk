@@ -39,3 +39,4 @@
 - Online payments add no MODO platform fee; platformFeeCents is a no-op and clinics bear standard Stripe fees. Why: Ryan removed the pass-on fee option (Dec 2026).
 - Individual subscription locks reuse practitioner_billing_status and PlatformBillingGate, retaining the existing plan and keeping billing reachable. Why: renewal must not change other clinics or remove patient records.
 - Payment access uses shared database functions and the first failed invoice timestamp; public page and both booking submission paths check the same boolean. Why: retries, reconciliation and direct checkout links must not bypass the lock or restart grace.
+- Designated subscription-recovery invoices supply the saved card to their replacement subscription only after verified same-customer collection; billing reads and paid webhooks share the recovery helper. Why: paying an old invoice must not leave the next renewal using a declined card.

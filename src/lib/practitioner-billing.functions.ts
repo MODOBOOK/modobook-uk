@@ -285,6 +285,13 @@ export const getMyBilling = createServerFn({ method: "GET" })
       .maybeSingle();
     if (currentSub?.stripe_customer_id) {
       try {
+        const { getStripeStable } = await import("./stripe.server");
+        const { syncRecoveryPaymentMethod } = await import("./subscription-recovery.server");
+        await syncRecoveryPaymentMethod(getStripeStable(), currentSub.stripe_customer_id);
+      } catch (err) {
+        console.error("[getMyBilling] recovery card sync failed", err);
+      }
+      try {
         const { getStripe } = await import("./stripe.server");
         const stripe = getStripe();
         const subscriptions = await stripe.subscriptions.list({
@@ -361,10 +368,28 @@ export const getMyBilling = createServerFn({ method: "GET" })
     }
 
     const associates = await computeAssociateCharge(context.supabase, profile.id);
+    let renewal: { startsAt: string; amountCents: number; currency: string } | null = null;
+    if (sub?.stripe_subscription_id) {
+      try {
+        const { getStripe } = await import("./stripe.server");
+        const live = await getStripe().subscriptions.retrieve(sub.stripe_subscription_id);
+        const starts = Number(live.metadata['recovery_renewal_at']);
+        if (live.metadata['recovery_invoice_id'] && Number.isFinite(starts) && starts > 0) {
+          renewal = {
+            startsAt: new Date(starts * 1000).toISOString(),
+            amountCents: live.items.data.reduce((total, item) => total + (item.price.unit_amount ?? 0) * (item.quantity ?? 1), 0),
+            currency: live.currency,
+          };
+        }
+      } catch (err) {
+        console.error("[getMyBilling] renewal lookup failed", err);
+      }
+    }
 
     return {
       profileId: profile.id,
       subscription: sub,
+      renewal,
       plans: plans ?? [],
       hasAccess: Boolean(access),
       discountCode,

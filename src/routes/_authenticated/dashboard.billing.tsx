@@ -155,7 +155,7 @@ function BillingPage() {
   const selectedPlan = basePlans.find((p: any) => p.id === selectedPlanId);
   const discountCode = state.discountCode as any;
 
-  const trialActive = sub?.trial_end && new Date(sub.trial_end as string) > new Date();
+  const trialActive = !state.renewal && sub?.trial_end && new Date(sub.trial_end as string) > new Date();
   const trialDaysLeft = trialActive ? Math.max(0, Math.ceil((new Date(sub.trial_end as string).getTime() - Date.now()) / 86400000)) : 0;
 
   const projected =
@@ -242,11 +242,30 @@ function BillingPage() {
         <p className="text-muted-foreground">Your MODO subscription, add-ons and payment history.</p>
       </div>
 
+      {invoices.filter((inv) => inv.amount_remaining_cents > 0 && ["open", "past_due", "uncollectible"].includes(inv.status)).map((inv) => (
+        <section key={inv.id} className="space-y-3 border-l-4 border-destructive bg-destructive/5 p-4">
+          <h2 className="font-semibold">Outstanding invoice: {money(inv.amount_remaining_cents, inv.currency)}</h2>
+          <p className="text-sm text-muted-foreground">
+            {new Date(inv.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })} subscription payment
+          </p>
+          {inv.hosted_invoice_url && (
+            <Button asChild><a href={inv.hosted_invoice_url} target="_blank" rel="noreferrer">Pay invoice <ExternalLink className="h-4 w-4" /></a></Button>
+          )}
+        </section>
+      ))}
+      {state.renewal && (
+        <section className="space-y-1 border-b pb-4">
+          <h2 className="font-semibold">Monthly renewal: {money(state.renewal.amountCents, state.renewal.currency)}</h2>
+          <p className="text-sm text-muted-foreground">Next collection: {new Date(state.renewal.startsAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, then monthly on the same day.</p>
+        </section>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             Current status
             {sub?.comped ? <Badge>Comp</Badge>
+              : state.renewal && sub?.status === "trialing" ? <Badge variant="secondary">Renewal scheduled</Badge>
               : trialActive ? <Badge variant="secondary">Trial — {trialDaysLeft}d left</Badge>
               : sub?.status === "active" ? <Badge>Active</Badge>
               : sub?.suspended_at ? <Badge variant="destructive">Suspended</Badge>
