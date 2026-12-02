@@ -1,5 +1,8 @@
 # Mobile redesign — practitioner dashboard
 
+## Skinworx By Louise November payment
+- [x] Retried the saved card once for the £59.99 November invoice; Stripe declined it and the invoice remains open with £59.99 outstanding
+
 ## NA Aesthetics subscription renewal
 - [x] Enable the existing dashboard payment lock for NA Aesthetics only, retaining its legacy monthly plan; live status returns blocked
 - [x] Test lock isolation and reopening after activation (2 tests passed); verify Stripe's active £29.99 GBP monthly price and absence of a live replacement subscription; no charge taken
