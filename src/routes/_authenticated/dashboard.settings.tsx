@@ -52,7 +52,6 @@ function SettingsPage() {
       : "",
     payment_klarna_enabled: !!profile.payment_klarna_enabled,
     payment_clearpay_enabled: !!profile.payment_clearpay_enabled,
-    payment_pass_fees_to_customer: !!profile.payment_pass_fees_to_customer,
     payment_surcharge_card_enabled: !!profile.payment_surcharge_card_enabled,
     payment_surcharge_card_percent: Number(profile.payment_surcharge_card_percent ?? 0),
     payment_surcharge_bnpl_enabled: !!profile.payment_surcharge_bnpl_enabled,

@@ -360,7 +360,7 @@ export const updateProfile = createServerFn({ method: "POST" })
     const passthroughKeys = [
       "booking_min_notice_hours","booking_max_lead_days","booking_buffer_before_minutes",
       "booking_buffer_after_minutes","booking_daily_cap","booking_smart_times_enabled",
-      "payment_pass_fees_to_customer","payment_klarna_enabled","payment_clearpay_enabled",
+      "payment_klarna_enabled","payment_clearpay_enabled",
       "payment_surcharge_card_enabled","payment_surcharge_card_percent",
       "payment_surcharge_bnpl_enabled","payment_surcharge_bnpl_percent",
       "payment_surcharge_deposit_enabled","payment_surcharge_deposit_percent",
