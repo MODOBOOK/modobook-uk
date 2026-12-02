@@ -116,3 +116,17 @@ test("paying a different invoice cannot unlock an unpaid failed invoice", async 
     assert.equal((await access(db))?.public, false);
   } finally { await db.close(); }
 });
+
+test("future sign-ups lose dashboard access immediately and public bookings after three days on failure", async () => {
+  const db = await fixture();
+  try {
+    await db.query("UPDATE practitioner_subscriptions SET status='trialing', trial_end=now() + interval '30 days' WHERE profile_id=$1", [clinic]);
+    await failedInvoice(db, '0 seconds');
+    assert.equal((await access(db))?.dashboard, false);
+    assert.equal((await access(db))?.public, true);
+    // The first failure is immutable: age a fresh invoice to simulate the boundary.
+    await db.query("DELETE FROM platform_invoices WHERE profile_id=$1", [clinic]);
+    await failedInvoice(db, '3 days');
+    assert.equal((await access(db))?.public, false);
+  } finally { await db.close(); }
+});

@@ -1,5 +1,11 @@
 # Mobile redesign — practitioner dashboard
 
+## All-account billing enforcement
+- [x] Synchronize the five verified canceled subscriptions without changing plans or patient records; all five live billing states return blocked
+- [x] Reconcile accessible accounts as well as locked accounts, including failed and recovered invoices; hourly sweep and billing page share ownership-checked, paginated reconciliation
+- [x] 20 tests pass for immediate locks, three-day grace, recovery, future sign-ups and isolation; preview build OK, signed-in billing page verified, three populated public pages show unavailable and two other links return not found; no payment collected
+- [ ] Publish strengthened reconciliation only when Ryan authorizes publishing
+
 ## Skinworx By Louise November payment
 - [x] Retried the saved card once for the £59.99 November invoice; Stripe declined it and the invoice remains open with £59.99 outstanding
 - [x] Add November invoice to billing history and prominent payment button in preview

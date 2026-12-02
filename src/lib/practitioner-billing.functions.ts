@@ -292,36 +292,8 @@ export const getMyBilling = createServerFn({ method: "GET" })
         console.error("[getMyBilling] recovery card sync failed", err);
       }
       try {
-        const { getStripe } = await import("./stripe.server");
-        const stripe = getStripe();
-        const subscriptions = await stripe.subscriptions.list({
-          customer: currentSub.stripe_customer_id,
-          status: "all",
-          limit: 10,
-        });
-        const live = subscriptions.data.find((s) =>
-          ["active", "trialing", "past_due", "unpaid", "incomplete"].includes(s.status),
-        );
-        if (live) {
-          const patch = {
-            stripe_subscription_id: live.id,
-            status: live.status,
-            cancel_at_period_end: live.cancel_at_period_end,
-            current_period_end: (live as any).current_period_end
-              ? new Date((live as any).current_period_end * 1000).toISOString()
-              : null,
-            trial_end: live.trial_end ? new Date(live.trial_end * 1000).toISOString() : null,
-            stripe_addon_items: live.items.data.map((item) => ({
-              id: item.id,
-              price: item.price.id,
-              quantity: item.quantity,
-            })),
-          };
-          await context.supabase
-            .from("practitioner_subscriptions")
-            .update(patch as any)
-            .eq("id", currentSub.id);
-        }
+        const { reconcileSubscriptionFromStripe } = await import("./billing-reconcile.server");
+        await reconcileSubscriptionFromStripe(context.supabase, profile.id, profile.email);
       } catch (err) {
         // Keep the billing page usable during a temporary Stripe failure.
         console.error("[getMyBilling] Stripe reconciliation failed", err);

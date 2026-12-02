@@ -1,13 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 
-/**
- * Cron endpoint: sweep every practitioner whose account currently has no
- * access and re-check Stripe for a live subscription. Missed webhooks used to
- * leave paying practitioners locked out until they happened to open the
- * dashboard; this heals them automatically for everyone.
- *
- * Auth: verifies the Supabase anon apikey header (same pattern as the other
- * public cron endpoints in this project).
+const targetSchema = z.object({
+  email: z.string().email().max(254).optional(),
+  profileId: z.string().uuid().optional(),
+}).strict()
+
+/** Hourly fallback for missed Stripe events, including accounts still accessible.
+ * Authenticated only by the private x-cron-secret, never a public API key.
  */
 export const Route = createFileRoute('/api/public/hooks/billing-reconcile')({
   server: {
@@ -16,52 +16,39 @@ export const Route = createFileRoute('/api/public/hooks/billing-reconcile')({
         if (!(await (await import('@/lib/cron-auth.server')).isAuthorizedCron(request))) {
           return new Response('Unauthorized', { status: 401 })
         }
-
+        const text = await request.text()
+        let target: z.infer<typeof targetSchema>
+        try {
+          target = targetSchema.parse(text.trim() ? JSON.parse(text) : {})
+        } catch {
+          return new Response('Invalid request', { status: 400 })
+        }
         const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
         const { reconcileSubscriptionFromStripe } = await import('@/lib/billing-reconcile.server')
-
-        // Optional targeted repair: { email } or { profileId } forces a Stripe
-        // re-check for one practitioner even if their account still has access
-        // (e.g. still inside the trial but they've already paid).
-        let body: any = null
-        try {
-          body = await request.json()
-        } catch {
-          /* no body — full sweep */
-        }
-        const target = body?.email || body?.profileId
-        if (target) {
+        if (target.email || target.profileId) {
           const q = supabaseAdmin.from('profiles').select('id, email')
-          const { data: prof, error: pErr } = body?.profileId
-            ? await q.eq('id', body.profileId).maybeSingle()
-            : await q.ilike('email', String(body.email)).maybeSingle()
-          if (pErr) return new Response('internal error', { status: 500 })
-          if (!prof) return Response.json({ ok: false, error: 'not_found' }, { status: 404 })
-          const ok = await reconcileSubscriptionFromStripe(supabaseAdmin, prof.id, prof.email)
-          return Response.json({ ok: true, checked: 1, healed: ok ? 1 : 0 })
+          const { data: profile, error } = target.profileId
+            ? await q.eq('id', target.profileId).maybeSingle()
+            : await q.eq('email', target.email ?? '').maybeSingle()
+          if (error) return new Response('internal error', { status: 500 })
+          if (!profile) return Response.json({ ok: false, error: 'not_found' }, { status: 404 })
+          const synced = await reconcileSubscriptionFromStripe(supabaseAdmin, profile.id, profile.email)
+          return Response.json({ ok: synced, checked: 1, synced: synced ? 1 : 0 })
         }
-
-        // Candidates: practitioners whose subscription row is missing/expired.
-        const { data: profiles, error } = await supabaseAdmin
-          .from('profiles')
-          .select('id, email')
-          .limit(2000)
-        if (error) return new Response('internal error', { status: 500 })
-
         let checked = 0
-        let healed = 0
-        for (const p of profiles ?? []) {
-          const { data: statusRow } = await supabaseAdmin.rpc('practitioner_billing_status', {
-            _profile_id: p.id,
-          })
-          const row: any = Array.isArray(statusRow) ? statusRow[0] : statusRow
-          if (row?.has_access) continue
-          checked++
-          const ok = await reconcileSubscriptionFromStripe(supabaseAdmin, p.id, p.email)
-          if (ok) healed++
+        let synced = 0
+        const pageSize = 100
+        for (let offset = 0; ; offset += pageSize) {
+          const { data: profiles, error } = await supabaseAdmin.from('profiles')
+            .select('id, email').order('id').range(offset, offset + pageSize - 1)
+          if (error) return new Response('internal error', { status: 500 })
+          for (const profile of profiles ?? []) {
+            checked++
+            if (await reconcileSubscriptionFromStripe(supabaseAdmin, profile.id, profile.email)) synced++
+          }
+          if ((profiles ?? []).length < pageSize) break
         }
-
-        return Response.json({ ok: true, checked, healed })
+        return Response.json({ ok: true, checked, synced })
       },
     },
   },
