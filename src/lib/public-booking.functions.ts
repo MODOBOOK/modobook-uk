@@ -7,6 +7,23 @@ import { bookingFitsGap } from "@/lib/booking-duration";
 import { isFullName, cleanPatientName, FULL_NAME_MESSAGE } from "@/lib/patient-name";
 import { eligiblePractitionerIds, resolveBookingPractitioner } from "./practitioner-assign.server";
 
+async function assertPublicPaymentAccess(sb: ReturnType<typeof publicClient>, profileId: string) {
+  const { data: allowed, error } = await sb.rpc("public_booking_payment_access", { _profile_id: profileId });
+  if (error) throw error;
+  if (allowed !== true) throw new Error("Online booking is temporarily unavailable. Please contact the clinic directly.");
+}
+
+export const getPublicBookingPaymentAccess = createServerFn({ method: "GET" })
+  .inputValidator((input: { profileId: string }) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.profileId)) throw new Error("Invalid clinic");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const { data: allowed, error } = await publicClient().rpc("public_booking_payment_access", { _profile_id: data.profileId });
+    if (error) throw error;
+    return allowed === true;
+  });
+
 function publicClient() {
   return createClient<Database>(
     process.env.SUPABASE_URL!,
@@ -58,6 +75,7 @@ export const getBookingContext = createServerFn({ method: "GET" })
       .single();
     if (pErr) throw pErr;
     if (!profile) throw new Error("Clinic not found");
+    await assertPublicPaymentAccess(sb, profile.id);
 
     const { data: treatment, error: tErr } = await sb
       .from("treatments")
@@ -252,6 +270,7 @@ export const getMultiBookingContext = createServerFn({ method: "GET" })
       .single();
     if (pErr) throw pErr;
     if (!profile) throw new Error("Clinic not found");
+    await assertPublicPaymentAccess(sb, profile.id);
 
     // Load selected packages first so we can auto-include their first treatment
     const packageIds = (data.packageIds ?? []).filter(Boolean);
@@ -878,6 +897,7 @@ export const requestBooking = createServerFn({ method: "POST" })
     if (!isFullName(data.patientName)) throw new Error(FULL_NAME_MESSAGE);
     data.patientName = cleanPatientName(data.patientName);
     const sb = publicClient();
+    await assertPublicPaymentAccess(sb, data.profileId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prof } = await supabaseAdmin
       .from("profiles")
@@ -1925,6 +1945,7 @@ export const requestMultiBooking = createServerFn({ method: "POST" })
     if (!isFullName(data.patientName)) throw new Error(FULL_NAME_MESSAGE);
     data.patientName = cleanPatientName(data.patientName);
     const sb = publicClient();
+    await assertPublicPaymentAccess(sb, data.profileId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prof } = await supabaseAdmin
       .from("profiles")

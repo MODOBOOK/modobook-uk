@@ -17,8 +17,14 @@ export const Route = createFileRoute("/m/$slug/book/")({
   loader: async ({ params, deps }) =>
     getPublicClinic({ data: { slug: params.slug, draft: deps.draft } }),
 
-  head: ({ params }) => ({
+  head: ({ params, loaderData }) => ({
     meta: [
+      { title: `Book treatments at ${loaderData?.profile.clinic_name || "your clinic"} | MODO` },
+      { name: "description", content: `Choose treatments and book an appointment at ${loaderData?.profile.clinic_name || "your clinic"} with MODO.` },
+      { property: "og:title", content: `Book treatments at ${loaderData?.profile.clinic_name || "your clinic"} | MODO` },
+      { property: "og:description", content: `Choose treatments and book an appointment at ${loaderData?.profile.clinic_name || "your clinic"} with MODO.` },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: `https://modobook.uk/m/${params.slug}/book` },
       { name: "robots", content: "noindex" },
     ],

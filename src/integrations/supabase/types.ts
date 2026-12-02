@@ -6513,6 +6513,7 @@ export type Database = {
           last_payment_error: string | null
           number: string | null
           paid_at: string | null
+          payment_failed_at: string | null
           period_end: string | null
           period_start: string | null
           profile_id: string
@@ -6537,6 +6538,7 @@ export type Database = {
           last_payment_error?: string | null
           number?: string | null
           paid_at?: string | null
+          payment_failed_at?: string | null
           period_end?: string | null
           period_start?: string | null
           profile_id: string
@@ -6560,6 +6562,7 @@ export type Database = {
           last_payment_error?: string | null
           number?: string | null
           paid_at?: string | null
+          payment_failed_at?: string | null
           period_end?: string | null
           period_start?: string | null
           profile_id?: string
@@ -11129,6 +11132,10 @@ export type Database = {
       prescriber_get_referral_full: {
         Args: { p_referral_id: string }
         Returns: Json
+      }
+      public_booking_payment_access: {
+        Args: { _profile_id: string }
+        Returns: boolean
       }
       purge_expired_limited_categories: {
         Args: Record<PropertyKey, never>

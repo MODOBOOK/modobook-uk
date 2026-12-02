@@ -123,3 +123,8 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 - [x] Verify the settings screen and reminder email in preview
 
 - [x] Room rental: Saturdays (shorter opening hours) were greyed out for full-day bookings — fixed month availability so a full-day booking means the whole open day; verified Sat 24/31 Oct bookable on Snatchural page. PREVIEW ONLY until go live.
+
+## Failed subscription payments
+- [x] Lock dashboards immediately and preserve billing access; open preview sessions recheck every 10 seconds
+- [x] Pause public booking after three days from first failure; enforce single/multi checkout and direct links
+- [x] 83 tests pass; verified signed-in billing and overdue public page/direct treatment link; no actual payment collected or locked-owner session tested. Database rules live; page/checkout updates preview-only until publish.

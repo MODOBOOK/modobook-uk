@@ -19,19 +19,12 @@ export function PlatformBillingGate({ children }: { children: React.ReactNode })
 
   const { data: status } = useQuery({
     queryKey: ["platform-billing-status"],
-    queryFn: async () => {
-      try {
-        return (await load()) as Status;
-      } catch {
-        // A temporary billing/API error must never lock a paid clinic out.
-        // Confirmed subscription states from the server still enforce access.
-        return undefined;
-      }
-    },
-    staleTime: 15_000,
+    // Failed refreshes retain the last confirmed lock rather than opening access.
+    queryFn: async () => (await load()) as Status,
+    staleTime: 0,
     refetchOnWindowFocus: true,
-    // While locked, poll so access re-opens automatically right after payment.
-    refetchInterval: (q) => ((q.state.data as Status | undefined)?.hasAccess === false ? 10_000 : false),
+    // Recheck open sessions too: failed renewals must not wait for a page reload.
+    refetchInterval: 10_000,
   });
 
   const locked = status?.hasAccess === false;
@@ -43,7 +36,7 @@ export function PlatformBillingGate({ children }: { children: React.ReactNode })
     }
   }, [locked, onPaymentPage, status?.state]);
 
-  if (!status) return <>{children}</>;
+  if (!status) return <div className="py-12 text-center text-muted-foreground" role="status">Checking subscription…</div>;
 
   // Hard block — only the payment page is reachable.
   if (locked) {

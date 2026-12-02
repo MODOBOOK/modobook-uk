@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublicCourses } from "@/lib/training-public.functions";
+import { getPublicBookingPaymentAccess } from "@/lib/public-booking.functions";
 import { listPublicGiftCards } from "@/lib/gift-cards.functions";
 import { listPublicMembershipPlans } from "@/lib/memberships.functions";
 import { listPublicClinicVisits, listPublicStaleClinicTreatments } from "@/lib/clinic-visits.functions";
@@ -332,6 +333,14 @@ export type ClinicPageView = "all" | "home" | "book";
 export function ClinicPage({ data, view, slug }: { data: ClinicPageData; view: ClinicPageView; slug: string }) {
   const { profile, treatments, packages, packageBuilders = [], locations, categories, pricing, theme, reviews, concernAreas, concerns, concernLinks, modelSlots = [], addonLinks = [], practitioners = [], locationPractitioners = [], practitionerTreatments = [], aboutPage, careGuides = [], pretreatment = [], bookingCounts = [] } = data;
   const listCoursesFn = useServerFn(listPublicCourses);
+  const loadPaymentAccess = useServerFn(getPublicBookingPaymentAccess);
+  const paymentAccess = useQuery({
+    queryKey: ["public-booking-payment-access", profile.id],
+    queryFn: () => loadPaymentAccess({ data: { profileId: profile.id } }),
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+  });
   const trainingQuery = useQuery({
     queryKey: ["public-training", slug],
     queryFn: () => listCoursesFn({ data: { slug } }),
@@ -1406,6 +1415,19 @@ export function ClinicPage({ data, view, slug }: { data: ClinicPageData; view: C
       </section>
     );
   })();
+
+  if (paymentAccess.data !== true) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-16 text-foreground">
+        <div className="mx-auto max-w-lg text-center">
+          <h1 className="mb-4 text-2xl font-semibold">{profile.clinic_name}</h1>
+          <p className="text-muted-foreground" role="status">
+            {paymentAccess.isPending ? "Loading…" : "Online booking is temporarily unavailable. Please contact the clinic directly."}
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className={`min-h-screen pb-16${customSectionLayout ? " modo-sec-flex" : ""}${layoutOptionsOn ? " modo-wide" : ""}${presetCompact ? " preset-compact" : presetEditorial ? " preset-editorial" : ""}`} style={pageStyle}>
