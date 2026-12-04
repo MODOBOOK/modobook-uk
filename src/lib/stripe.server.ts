@@ -293,6 +293,8 @@ export async function createCheckoutSession(params: {
   cancelUrl: string;
   customerEmail?: string;
   paymentMethodTypes?: Stripe.Checkout.SessionCreateParams.PaymentMethodType[];
+  // GBP-only options such as Clearpay must not be removed by local-currency conversion.
+  adaptivePricingEnabled?: boolean;
   metadata?: Record<string, string>;
   expiresInMinutes?: number;
   // When true, forces card-only and saves the resulting card as a reusable
@@ -321,6 +323,9 @@ export async function createCheckoutSession(params: {
     payment_method_types: params.saveCardOnFile
       ? ["card"]
       : (params.paymentMethodTypes ?? ["card"]),
+    ...(params.adaptivePricingEnabled === undefined
+      ? {}
+      : { adaptive_pricing: { enabled: params.adaptivePricingEnabled } }),
     line_items: params.lineItems,
     success_url: params.successUrl,
     cancel_url: params.cancelUrl,

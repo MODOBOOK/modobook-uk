@@ -349,14 +349,10 @@ export const purchaseGiftCard = createServerFn({ method: "POST" })
 
     const { createCheckoutSession } = await import("./stripe.server");
     const returnUrl = `${(await import("./safe-origin")).safeOrigin(data.return_origin)}/m/${data.slug}/gift-cards?purchase=${purchase.id}`;
-    // Offer the clinic's enabled buy-now-pay-later options alongside card.
-    // Klarna / Clearpay only accept GBP totals between £1 and £1,000.
+    // Keep all enabled gift-card options in the explicit Stripe method list.
     const chargeCents = Math.round(chargeAmount * 100);
-    const methods: Array<"card" | "klarna" | "afterpay_clearpay"> = ["card"];
-    if (chargeCents >= 100 && chargeCents <= 100000) {
-      if (prof.payment_klarna_enabled) methods.push("klarna");
-      if (prof.payment_clearpay_enabled) methods.push("afterpay_clearpay");
-    }
+    const { giftCardPaymentMethods } = await import("./gift-card-payment-methods");
+    const methods = giftCardPaymentMethods(chargeCents, prof);
     if (methods.length > 1) {
       const { requestBnplCapabilities } = await import("./stripe.server");
       await requestBnplCapabilities(prof.stripe_connect_account_id);
@@ -364,6 +360,7 @@ export const purchaseGiftCard = createServerFn({ method: "POST" })
     const session = await createCheckoutSession({
       accountId: prof.stripe_connect_account_id,
       paymentMethodTypes: methods,
+      adaptivePricingEnabled: false,
       lineItems: [
         {
           quantity: 1,
@@ -381,6 +378,7 @@ export const purchaseGiftCard = createServerFn({ method: "POST" })
         kind: "gift_card_purchase",
         gift_card_purchase_id: purchase.id,
         profile_id: prof.user_id,
+        payment_methods: methods.join(","),
       },
       descriptorName: prof.clinic_name,
     });
