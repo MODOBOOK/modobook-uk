@@ -272,6 +272,20 @@ export async function ensureDailyPayoutSchedule(accountId: string) {
 }
 
 
+/** Ask Stripe to enable Klarna/Clearpay on a connected account; ignored when the platform can't. */
+export async function requestBnplCapabilities(accountId: string) {
+  try {
+    await getStripe().accounts.update(accountId, {
+      capabilities: {
+        afterpay_clearpay_payments: { requested: true },
+        klarna_payments: { requested: true },
+      },
+    });
+  } catch {
+    /* capability can't be requested from the platform — continue */
+  }
+}
+
 export async function createCheckoutSession(params: {
   accountId: string;
   lineItems: Stripe.Checkout.SessionCreateParams.LineItem[];

@@ -267,7 +267,7 @@ export const purchaseGiftCard = createServerFn({ method: "POST" })
 
     const { data: prof, error: pErr } = await supabaseAdmin
       .from("profiles")
-      .select("id, user_id, slug, clinic_name, stripe_connect_account_id")
+      .select("id, user_id, slug, clinic_name, stripe_connect_account_id, payment_klarna_enabled, payment_clearpay_enabled")
       .eq("slug", data.slug)
       .single();
     if (pErr || !prof) throw new Error("Clinic not found");
@@ -349,14 +349,27 @@ export const purchaseGiftCard = createServerFn({ method: "POST" })
 
     const { createCheckoutSession } = await import("./stripe.server");
     const returnUrl = `${(await import("./safe-origin")).safeOrigin(data.return_origin)}/m/${data.slug}/gift-cards?purchase=${purchase.id}`;
+    // Offer the clinic's enabled buy-now-pay-later options alongside card.
+    // Klarna / Clearpay only accept GBP totals between £1 and £1,000.
+    const chargeCents = Math.round(chargeAmount * 100);
+    const methods: Array<"card" | "klarna" | "afterpay_clearpay"> = ["card"];
+    if (chargeCents >= 100 && chargeCents <= 100000) {
+      if (prof.payment_klarna_enabled) methods.push("klarna");
+      if (prof.payment_clearpay_enabled) methods.push("afterpay_clearpay");
+    }
+    if (methods.length > 1) {
+      const { requestBnplCapabilities } = await import("./stripe.server");
+      await requestBnplCapabilities(prof.stripe_connect_account_id);
+    }
     const session = await createCheckoutSession({
       accountId: prof.stripe_connect_account_id,
+      paymentMethodTypes: methods,
       lineItems: [
         {
           quantity: 1,
           price_data: {
             currency: "gbp",
-            unit_amount: Math.round(chargeAmount * 100),
+            unit_amount: chargeCents,
             product_data: { name: `Gift card — ${card.name}` },
           },
         },
