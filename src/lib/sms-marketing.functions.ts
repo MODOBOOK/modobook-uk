@@ -272,26 +272,33 @@ export const sendSmsBlastTest = createServerFn({ method: 'POST' })
     if (saveError) throw new Error(saveError.message)
     if (!blast) throw new Error('Blast not found or already sent')
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    const { data: claimed, error: claimError } = await supabaseAdmin.rpc('claim_sms_blast_test', {
-      p_blast_id: data.blastId, p_practitioner_id: profileId,
-    })
-    if (claimError) throw new Error(claimError.message)
-    if (!claimed) throw new Error('You can only send 1 test text per blast')
+    const { dispatchSingleBlastTest } = await import('./sms-blast-test.server')
     const { sendWhatsApp } = await import('@/lib/whatsapp/send.server')
     const firstName =
       ((prof as { clinic_name?: string } | null)?.clinic_name ?? 'there').split(' ')[0] ?? 'there'
     const body = data.body.replaceAll('{{name}}', firstName)
-    const result = await sendWhatsApp({
-      profileId,
-      kind: 'marketing',
-      toPhone: phone,
-      messageKey: `sms-blast-test-${data.blastId}`,
-      body,
-      force: true,
+    await dispatchSingleBlastTest({
+      claim: async () => {
+        const { data: claimed, error: claimError } = await supabaseAdmin.rpc('claim_sms_blast_test', {
+          p_blast_id: data.blastId, p_practitioner_id: profileId,
+        })
+        if (claimError) throw new Error(claimError.message)
+        return claimed === true
+      },
+      send: () => sendWhatsApp({
+        profileId,
+        kind: 'marketing',
+        toPhone: phone,
+        messageKey: `sms-blast-test-${data.blastId}`,
+        body,
+        force: true,
+      }),
+      finish: async (result) => {
+        const { error } = await supabaseAdmin.from('sms_blast_tests')
+          .update({ status: result.ok ? 'sent' : 'failed', error: result.error ?? result.skipped ?? null })
+          .eq('blast_id', data.blastId)
+        if (error) throw new Error('Your test was attempted; reload to check its status before continuing.')
+      },
     })
-    await supabaseAdmin.from('sms_blast_tests')
-      .update({ status: result.ok ? 'sent' : 'failed', error: result.error ?? result.skipped ?? null })
-      .eq('blast_id', data.blastId)
-    if (!result.ok) throw new Error(result.error ?? result.skipped ?? 'Test text failed to send')
     return { ok: true, phone }
   })

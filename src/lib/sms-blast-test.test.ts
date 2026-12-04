@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { dispatchSingleBlastTest } from './sms-blast-test.server'
 
 const clinic = '11111111-1111-4111-8111-111111111111'
 const other = '22222222-2222-4222-8222-222222222222'
@@ -47,6 +48,33 @@ test('another clinic cannot claim a test against this clinic’s blast', async (
     assert.equal(await claim(db, blast, other), false)
     assert.equal(await claim(db), true)
   } finally { await db.close() }
+})
+
+test('repeated and simultaneous test requests contact the SMS provider only once', async () => {
+  const db = await fixture()
+  let messagesSent = 0
+  try {
+    const dispatch = () => dispatchSingleBlastTest({
+      claim: async () => (await claim(db)) === true,
+      send: async () => { messagesSent += 1; return { ok: true } },
+      finish: async () => { await db.query("UPDATE sms_blast_tests SET status='sent' WHERE blast_id=$1", [blast]) },
+    })
+    const results = await Promise.allSettled([dispatch(), dispatch(), dispatch()])
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
+    assert.equal(messagesSent, 1)
+    await assert.rejects(dispatch(), /only send 1 test/)
+    assert.equal(messagesSent, 1)
+  } finally { await db.close() }
+})
+
+test('a claim failure never contacts the SMS provider', async () => {
+  let messagesSent = 0
+  await assert.rejects(dispatchSingleBlastTest({
+    claim: async () => { throw new Error('Claim unavailable') },
+    send: async () => { messagesSent += 1; return { ok: true } },
+    finish: async () => {},
+  }), /Claim unavailable/)
+  assert.equal(messagesSent, 0)
 })
 
 test('a genuinely new blast has its own single test allowance', async () => {

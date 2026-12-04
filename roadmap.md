@@ -1,8 +1,9 @@
 # Mobile redesign — practitioner dashboard
 
 ## SMS blast tests
-- [ ] Save a blast before testing and enforce one test per blast, including repeat clicks and reloads
-- [ ] Verify test sending and repeat-send blocking; keep changes preview-only
+- [x] Persist unfinished blasts, claim one test atomically before sending, retain the claim through edits/reloads, and disable the test button after an attempt
+- [x] Six tests pass for one provider call, simultaneous/repeated requests, clinic isolation, new blasts and claim failures; preview build OK, no live SMS sent or publishing performed
+- [ ] Verify signed-in SMS sending and button state — test-account access was declined
 
 ## Subscription cancellation access
 - [x] Keep dashboard and public booking access until the current subscription period ends; apply the cutoff to scheduled and recorded cancellations without changing payment-failure rules, prices or records
