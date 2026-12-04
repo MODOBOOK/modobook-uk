@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import {
   getSmsBlastAudience, listSmsBlasts, startSmsBlastCheckout, confirmSmsBlast, cancelSmsBlast,
-  sendSmsBlastTest,
+  sendSmsBlastTest, getSmsBlastDraft,
 } from '@/lib/sms-marketing.functions'
 import { countSms, blastCost, formatPence, SMS_MIN_TEXTS } from '@/lib/sms-count'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,14 @@ import { smsMarketingEnabled } from '@/lib/feature-flags'
 type Patient = { id: string; name: string; phone: string }
 
 export const Route = createFileRoute('/_authenticated/dashboard/marketing/sms')({
+  head: () => ({ meta: [
+    { title: 'SMS Marketing | MODO' },
+    { name: 'description', content: 'Manage clinic SMS campaigns and test your message before sending with MODO.' },
+    { property: 'og:title', content: 'SMS Marketing | MODO' },
+    { property: 'og:description', content: 'Manage your clinic’s SMS campaigns with MODO.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary' },
+  ] }),
   beforeLoad: ({ context }) => {
     const slug = (context as { profile?: { slug?: string | null } }).profile?.slug
     if (!smsMarketingEnabled(slug)) throw redirect({ to: '/dashboard/coming-soon' })
@@ -55,16 +63,24 @@ function SmsBlastPage() {
   const confirmFn = useServerFn(confirmSmsBlast)
   const cancelFn = useServerFn(cancelSmsBlast)
   const testFn = useServerFn(sendSmsBlastTest)
+  const draftFn = useServerFn(getSmsBlastDraft)
+  const [draftId, setDraftId] = useState<string | null>(null)
+  const [testStatus, setTestStatus] = useState<string | null>(null)
+  const [testPhone, setTestPhone] = useState<string | null>(null)
   const [testBusy, setTestBusy] = useState(false)
 
   async function sendTest() {
+    if (!draftId || testBusy || testStatus) return
     if (!body.trim()) { toast.error('Write your message first'); return }
     setTestBusy(true)
     try {
-      await testFn({ data: { body: body.trim() } })
+      await testFn({ data: { blastId: draftId, body: body.trim(), name: name.trim() } })
+      setTestStatus('sent')
       toast.success('Test text sent to your phone')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Test text failed to send')
+      const draft = await draftFn().catch(() => null)
+      if (draft) setTestStatus(draft.testStatus)
     } finally {
       setTestBusy(false)
     }
@@ -82,9 +98,14 @@ function SmsBlastPage() {
   const [pickerQuery, setPickerQuery] = useState('')
 
   async function refresh() {
-    const [a, l] = await Promise.all([audienceFn(), listFn()])
+    const [a, l, draft] = await Promise.all([audienceFn(), listFn(), draftFn()])
     setAudience(a as any)
     setBlasts(l as Blast[])
+    setDraftId(draft.id)
+    setName(draft.name)
+    setBody(draft.body)
+    setTestStatus(draft.testStatus)
+    setTestPhone(draft.phone)
   }
 
   useEffect(() => {
@@ -130,6 +151,7 @@ function SmsBlastPage() {
   }
 
   async function pay() {
+    if (!draftId) return
     if (!body.trim()) { toast.error('Write your message first'); return }
     if (!recipients) { toast.error('Select at least one patient'); return }
     setBusy(true)
@@ -137,6 +159,7 @@ function SmsBlastPage() {
       const origin = window.location.origin
       const res: any = await checkoutFn({
         data: {
+          blastId: draftId,
           name: name.trim() || undefined,
           body: body.trim(),
           recipientIds: selected.map((p) => p.id),
@@ -272,11 +295,11 @@ function SmsBlastPage() {
                 type="button"
                 variant="outline"
                 className="w-full sm:w-auto"
-                disabled={busy || testBusy || !body.trim()}
+                disabled={busy || testBusy || !!testStatus || !draftId || !testPhone || !body.trim()}
                 onClick={sendTest}
               >
                 {testBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Send test to me (free)
+                {testStatus === 'sent' ? 'Test sent (1 per blast)' : testStatus ? 'Test already attempted' : 'Send test to me (free)'}
               </Button>
               <Button className="w-full sm:w-auto" disabled={busy || testBusy || belowMin || !body.trim()} onClick={pay}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CreditCard className="h-4 w-4 mr-2" />}
@@ -284,6 +307,9 @@ function SmsBlastPage() {
               </Button>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            {testPhone ? '1 free test per blast, sent to your saved clinic phone number.' : 'Add a phone number in clinic Settings before sending a test.'}
+          </p>
         </CardContent>
       </Card>
 

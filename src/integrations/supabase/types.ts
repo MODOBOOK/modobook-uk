@@ -9040,6 +9040,31 @@ export type Database = {
           },
         ]
       }
+      sms_blast_tests: {
+        Row: {
+          blast_id: string
+          created_at: string
+          error: string | null
+          practitioner_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          blast_id: string
+          created_at?: string
+          error?: string | null
+          practitioner_id: string
+          status?: string
+        }
+        Update: {
+          blast_id?: string
+          created_at?: string
+          error?: string | null
+          practitioner_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       sms_blasts: {
         Row: {
           billable_texts: number
@@ -10635,6 +10660,10 @@ export type Database = {
         Returns: number
       }
       claim_email_slots: { Args: { p_requested: number }; Returns: number }
+      claim_sms_blast_test: {
+        Args: { p_blast_id: string; p_practitioner_id: string }
+        Returns: boolean
+      }
       close_walk_in_as_practitioner: {
         Args: { p_id: string; p_note?: string }
         Returns: boolean

@@ -1,5 +1,9 @@
 # Mobile redesign — practitioner dashboard
 
+## SMS blast tests
+- [ ] Save a blast before testing and enforce one test per blast, including repeat clicks and reloads
+- [ ] Verify test sending and repeat-send blocking; keep changes preview-only
+
 ## Subscription cancellation access
 - [x] Keep dashboard and public booking access until the current subscription period ends; apply the cutoff to scheduled and recorded cancellations without changing payment-failure rules, prices or records
 - [x] 26 billing tests pass, including exact cancellation cutoffs and failed-payment precedence; live definitions verified and signed-in billing page renders without errors. No real subscription canceled; cancellation journey is covered by tests, not a live account change.

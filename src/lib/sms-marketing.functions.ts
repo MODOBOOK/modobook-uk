@@ -67,10 +67,39 @@ export const listSmsBlasts = createServerFn({ method: 'GET' })
       .from('sms_blasts')
       .select('id, name, body, status, recipient_count, segments, billable_texts, total_pence, sent_count, failed_count, created_at, sent_at')
       .eq('practitioner_id', profileId)
+      .neq('status', 'draft')
       .order('created_at', { ascending: false })
       .limit(50)
     if (error) throw new Error(error.message)
     return data ?? []
+  })
+
+/** Resume the same unfinished blast so reloading never resets its test. */
+export const getSmsBlastDraft = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const profileId = await getOwnerProfileId(context.supabase, context.userId)
+    const { data: existing, error } = await context.supabase.from('sms_blasts')
+      .select('id, name, body').eq('practitioner_id', profileId)
+      .in('status', ['draft', 'awaiting_payment'])
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (error) throw new Error(error.message)
+    let draft = existing
+    if (!draft) {
+      const { data: created, error: createError } = await context.supabase.from('sms_blasts')
+        .insert({ practitioner_id: profileId, name: '', body: '', status: 'draft' } as never)
+        .select('id, name, body').single()
+      if (createError) throw new Error(createError.message)
+      draft = created
+    }
+    if (!draft) throw new Error('Could not save your SMS blast')
+    const [test, profile] = await Promise.all([
+      context.supabase.from('sms_blast_tests').select('status').eq('blast_id', draft.id).maybeSingle(),
+      context.supabase.from('profiles').select('phone').eq('id', profileId).maybeSingle(),
+    ])
+    if (test.error) throw new Error(test.error.message)
+    if (profile.error) throw new Error(profile.error.message)
+    return { ...draft, testStatus: test.data?.status ?? null, phone: normalisePhone(profile.data?.phone) }
   })
 
 /** Create the blast and open MODO's Stripe checkout for it — pay first, send after. */
@@ -78,6 +107,7 @@ export const startSmsBlastCheckout = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) =>
     z.object({
+      blastId: z.string().uuid(),
       name: z.string().max(120).optional(),
       body: z.string().min(5).max(1600),
       recipientIds: z.array(z.string().uuid()).max(5000).optional(),
@@ -98,8 +128,9 @@ export const startSmsBlastCheckout = createServerFn({ method: 'POST' })
 
     const all = await loadAudience(context.supabase, profileId)
     if (!all.length) throw new Error('No patients have opted in to marketing texts yet')
-    const audience = data.recipientIds?.length
-      ? all.filter((p) => data.recipientIds!.includes(p.id))
+    const recipientIds = data.recipientIds
+    const audience = recipientIds?.length
+      ? all.filter((p) => recipientIds.includes(p.id))
       : all
     if (!audience.length) throw new Error('Select at least one patient to text')
 
@@ -115,8 +146,7 @@ export const startSmsBlastCheckout = createServerFn({ method: 'POST' })
 
     const { data: blast, error: insErr } = await context.supabase
       .from('sms_blasts')
-      .insert({
-        practitioner_id: profileId,
+      .update({
         name: data.name?.trim() || 'SMS blast',
         body,
         recipient_count: audience.length,
@@ -127,6 +157,9 @@ export const startSmsBlastCheckout = createServerFn({ method: 'POST' })
         status: 'awaiting_payment',
         recipients: audience,
       } as never)
+      .eq('id', data.blastId)
+      .eq('practitioner_id', profileId)
+      .in('status', ['draft', 'awaiting_payment'])
       .select('id')
       .single()
     if (insErr) throw new Error(insErr.message)
@@ -219,17 +252,31 @@ export const cancelSmsBlast = createServerFn({ method: 'POST' })
 export const sendSmsBlastTest = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) =>
-    z.object({ body: z.string().min(1).max(1600) }).parse(raw),
+    z.object({ blastId: z.string().uuid(), name: z.string().max(120).optional(), body: z.string().trim().min(1).max(1600) }).parse(raw),
   )
   .handler(async ({ data, context }) => {
     const profileId = await getOwnerProfileId(context.supabase, context.userId)
     const { data: prof } = await context.supabase
       .from('profiles')
-      .select('phone, clinic_name')
+      .select('phone, clinic_name, slug')
       .eq('id', profileId)
       .maybeSingle()
     const phone = normalisePhone((prof as { phone?: string } | null)?.phone)
     if (!phone) throw new Error('Add a phone number to your clinic settings to send a test text.')
+    const { smsMarketingEnabled } = await import('./feature-flags')
+    if (!smsMarketingEnabled(prof?.slug)) throw new Error('SMS marketing is not available for your account.')
+    const { data: blast, error: saveError } = await context.supabase.from('sms_blasts')
+      .update({ body: data.body, name: data.name?.trim() || 'SMS blast' } as never)
+      .eq('id', data.blastId).eq('practitioner_id', profileId)
+      .in('status', ['draft', 'awaiting_payment']).select('id').maybeSingle()
+    if (saveError) throw new Error(saveError.message)
+    if (!blast) throw new Error('Blast not found or already sent')
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const { data: claimed, error: claimError } = await supabaseAdmin.rpc('claim_sms_blast_test', {
+      p_blast_id: data.blastId, p_practitioner_id: profileId,
+    })
+    if (claimError) throw new Error(claimError.message)
+    if (!claimed) throw new Error('You can only send 1 test text per blast')
     const { sendWhatsApp } = await import('@/lib/whatsapp/send.server')
     const firstName =
       ((prof as { clinic_name?: string } | null)?.clinic_name ?? 'there').split(' ')[0] ?? 'there'
@@ -238,10 +285,13 @@ export const sendSmsBlastTest = createServerFn({ method: 'POST' })
       profileId,
       kind: 'marketing',
       toPhone: phone,
-      messageKey: `sms-blast-test-${profileId}-${Date.now()}`,
+      messageKey: `sms-blast-test-${data.blastId}`,
       body,
       force: true,
     })
+    await supabaseAdmin.from('sms_blast_tests')
+      .update({ status: result.ok ? 'sent' : 'failed', error: result.error ?? result.skipped ?? null })
+      .eq('blast_id', data.blastId)
     if (!result.ok) throw new Error(result.error ?? result.skipped ?? 'Test text failed to send')
     return { ok: true, phone }
   })
