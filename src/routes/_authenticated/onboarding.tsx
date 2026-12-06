@@ -365,16 +365,9 @@ function OnboardingPage() {
               </Button>
 
               {step < STEPS.length - 1 ? (
-                <div className="flex items-center gap-2">
-                  {step > 2 && (
-                    <Button type="button" variant="ghost" onClick={() => setStep(STEPS.length - 1)} disabled={loading}>
-                      Skip
-                    </Button>
-                  )}
-                  <Button type="button" onClick={() => setStep((s) => s + 1)} disabled={!canContinue}>
-                    Continue <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                </div>
+                <Button type="button" onClick={() => setStep((s) => s + 1)} disabled={!canContinue}>
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
               ) : (
                 <Button type="button" onClick={handleSubmit} disabled={loading || !slugValid}>
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
