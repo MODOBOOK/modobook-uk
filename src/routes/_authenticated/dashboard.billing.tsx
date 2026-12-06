@@ -19,9 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Minus, Plus, MapPin, Users, FileText, ExternalLink } from "lucide-react";
+import { Minus, Plus, Users, FileText, ExternalLink } from "lucide-react";
 import { captureReferralFromUrl, clearStoredReferral } from "@/lib/referral-capture";
-import { FREE_EXTRA_LOCATIONS } from "@/lib/free-locations";
 
 
 export const Route = createFileRoute("/_authenticated/dashboard/billing")({
@@ -143,7 +142,6 @@ function BillingPage() {
 
   const sub = state.subscription as any;
   const basePlans = (state.plans as any[]).filter((p: any) => (p.kind === "base" || !p.kind) && (!p.legacy || p.id === (state.subscription as any)?.plan_id));
-  const locAddon = (state.plans as any[]).find((p: any) => p.kind === "addon_location");
   const pracAddon = (state.plans as any[]).find((p: any) => p.kind === "addon_practitioner");
   const assocModulePlan = (state.plans as any[]).find((p: any) => p.kind === "addon_associates_module");
   const assocAddonPlan = (state.plans as any[]).find((p: any) => p.kind === "addon_associate");
@@ -160,7 +158,6 @@ function BillingPage() {
 
   const projected =
     (selectedPlan?.amount_cents ?? 0) +
-    extraLocations * (locAddon?.amount_cents ?? 0) +
     extraPractitioners * (pracAddon?.amount_cents ?? 0) +
     assocModuleCents +
     assocBlocksCents;
@@ -180,11 +177,8 @@ function BillingPage() {
 
   // Seats already in use can't be removed here — delete the location or
   // practitioner instead and the plan re-collates automatically.
-  const freeLocs = Math.max(0, sub?.free_locations ?? 0);
   const freePracs = Math.max(0, sub?.free_practitioners ?? 0) + Math.max(0, (selectedPlan?.included_practitioners ?? 1) - 1);
-  const usedLocations = state.usage?.locations ?? 0;
   const usedPractitioners = state.usage?.practitioners ?? 0;
-  const minLocations = FREE_EXTRA_LOCATIONS ? 0 : Math.max(0, usedLocations - 1 - freeLocs);
   const minPractitioners = Math.max(0, usedPractitioners - 1 - freePracs);
   const nextBilling = sub?.current_period_end
     ? new Date(sub.current_period_end as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
@@ -355,34 +349,7 @@ function BillingPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {locAddon && (
-              <div className="rounded-lg border p-3">
-                <div className="font-medium text-sm">Extra locations</div>
-                {FREE_EXTRA_LOCATIONS ? (
-                  <div className="text-xs"><span className="font-medium text-emerald-700">Free for a limited time</span> <span className="text-muted-foreground line-through">{money(locAddon.amount_cents, locAddon.currency)}/{locAddon.interval} each</span></div>
-                ) : (
-                  <div className="text-xs text-muted-foreground">{money(locAddon.amount_cents, locAddon.currency)}/{locAddon.interval} each</div>
-                )}
-                <div className="mt-2 flex items-center gap-2">
-                  <Button size="icon" variant="outline" disabled={extraLocations <= minLocations} onClick={() => bump(setExtraLocations, Math.max(minLocations, extraLocations - 1))}><Minus className="h-4 w-4" /></Button>
-                  <span className="w-8 text-center">{extraLocations}</span>
-                  <Button size="icon" variant="outline" onClick={() => bump(setExtraLocations, extraLocations + 1)}><Plus className="h-4 w-4" /></Button>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                  <MapPin className="h-3 w-3" />
-                  <Link to="/dashboard/locations" className="underline underline-offset-2">
-                    {usedLocations} location{usedLocations === 1 ? "" : "s"} on your account
-                  </Link>
-                  {minLocations > 0 ? ` — ${minLocations} charged` : FREE_EXTRA_LOCATIONS ? " — extra locations free for now" : " — all included"}
-                </p>
-                {minLocations > 0 && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Counted automatically. Remove a location to reduce this.
-                  </p>
-                )}
-              </div>
-            )}
+          <div className="grid grid-cols-1 gap-3">
             {pracAddon && (
               <div className="rounded-lg border p-3">
                 <div className="font-medium text-sm">Extra practitioners</div>
@@ -433,12 +400,6 @@ function BillingPage() {
               <span>{selectedPlan?.name ?? "Base plan"}</span>
               <span>{money(selectedPlan?.amount_cents ?? 0)}</span>
             </div>
-            {locAddon && extraLocations > 0 && (
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span>{extraLocations} × extra location</span>
-                <span>{money(extraLocations * locAddon.amount_cents)}</span>
-              </div>
-            )}
             {pracAddon && extraPractitioners > 0 && (
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{extraPractitioners} × extra practitioner</span>
