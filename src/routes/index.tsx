@@ -464,8 +464,7 @@ function PricingBand() {
               to="/pricing"
               className="link-underline group inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--ink)]"
             >
-              Full pricing detail
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              Compare plans &amp; features &gt;
             </Link>
           </div>
         </Reveal>

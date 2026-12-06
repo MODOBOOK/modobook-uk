@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, useRouter, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter, redirect } from "@tanstack/react-router";
 import { createProfile, getMyProfile, checkSlugAvailable } from "@/lib/profiles.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,16 @@ import { debounce } from "@/lib/debounce";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Set up your clinic | MODO" },
+      { name: "description", content: "Choose your MODO plan and set up your aesthetics clinic." },
+      { property: "og:title", content: "Set up your clinic | MODO" },
+      { property: "og:description", content: "Choose your MODO plan and set up your aesthetics clinic." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   beforeLoad: async () => {
     const profile = await getMyProfile();
     if (profile) {
@@ -184,6 +194,16 @@ function OnboardingPage() {
                   description="For clinic owners. Everything in Solo, plus 4 practitioners, Clinic Compliance, room rental & diary management, associate onboarding & permissions, and a training academy link. Extra practitioners £9.99/month."
                 />
                 <p className="text-center text-xs text-muted-foreground">First month free on either plan.</p>
+                <div className="text-center">
+                  <Link
+                    to="/pricing"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary underline underline-offset-4"
+                  >
+                    Compare plans &amp; features &gt;
+                  </Link>
+                </div>
               </div>
             )}
 
