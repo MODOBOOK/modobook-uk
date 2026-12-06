@@ -1,5 +1,9 @@
 # Mobile redesign — practitioner dashboard
 
+## Sign-up legal review
+- [x] Open Terms & Conditions followed by the full shared Privacy Policy in one scrollable review; accept ticks the box and dismissal leaves it unticked
+- [x] Four rule tests pass; desktop and phone review, cancellation, Escape, Close, label/keyboard acceptance, unticking and failed-load retry verified without creating accounts. Preview only.
+
 ## SMS blast tests
 - [x] Persist unfinished blasts, claim one test atomically before sending, retain the claim through edits/reloads, and disable the test button after an attempt
 - [x] Six tests pass for one provider call, simultaneous/repeated requests, clinic isolation, new blasts and claim failures; preview build OK, no live SMS sent or publishing performed

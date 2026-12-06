@@ -44,3 +44,4 @@
 - Billing reconciliation scans accessible and locked clinics, paginates Stripe subscriptions/invoices, verifies subscription ownership and mirrors invoices before status through the injectable reconciliation core. Why: missed failure/cancellation/recovery events must not bypass locks or let replacement subscriptions erase arrears.
 - Gift-card checkout uses giftCardPaymentMethods and disables adaptive currency conversion. Why: Stripe can hide GBP-only Clearpay when checkout converts to the visitor's local currency.
 - SMS blast tests use persisted blast IDs and a service-only atomic test ledger before sending. Why: reloads, concurrent clicks and client edits must not reset the one-test allowance.
+- Sign-up legal review shares PrivacyPolicyContent with the public policy page and uses legalReviewReducer for explicit acceptance. Why: both views must show identical wording and dismissal must never tick the box.

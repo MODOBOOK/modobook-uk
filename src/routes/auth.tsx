@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { signUpFromWaitlist } from "@/lib/waitlist.functions";
@@ -10,6 +10,8 @@ import { Loader2 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { supabase } from "@/integrations/supabase/client";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SignupLegalReview } from "@/components/SignupLegalReview";
+import { legalReviewReducer } from "@/lib/signup-legal-review";
 import { fetchActiveTerms, recordTermsAcceptance } from "@/lib/platform-terms";
 import { captureReferralFromUrl, getStoredReferral, storeReferral } from "@/lib/referral-capture";
 import { Gift } from "lucide-react";
@@ -27,6 +29,10 @@ export const Route = createFileRoute("/auth")({
     meta: [
       { title: "Create your account | MODO" },
       { name: "description", content: "Create your MODO practitioner account — first month free, no card details required." },
+      { property: "og:title", content: "Create your account | MODO" },
+      { property: "og:description", content: "Create your MODO practitioner account — first month free, no card details required." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,
@@ -46,7 +52,8 @@ function AuthPage() {
 
   const [mode, setMode] = useState<"signin" | "signup">("signup");
   const [signupName, setSignupName] = useState("");
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [legalReview, dispatchLegalReview] = useReducer(legalReviewReducer, 'unchecked');
+  const acceptedTerms = legalReview === 'accepted';
   const [referralCode, setReferralCode] = useState("");
   useEffect(() => {
     const stored = captureReferralFromUrl() ?? getStoredReferral();
@@ -143,6 +150,7 @@ function AuthPage() {
             </div>
 
             {mode === "signup" ? (
+            <>
             <form onSubmit={handleSignUp} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="signup-name">Full name</Label>
@@ -176,21 +184,24 @@ function AuthPage() {
                   <p className="text-xs text-primary">Referred — 25% off your first 3 paid months will apply automatically.</p>
                 )}
               </div>
-              <label className="flex items-start gap-3 rounded-xl border p-3 text-xs leading-relaxed" style={{ borderColor: "var(--hairline)", background: "var(--paper)" }}>
+              <label htmlFor="signup-terms" className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs leading-relaxed" style={{ borderColor: "var(--hairline)", background: "var(--paper)" }}>
                 <Checkbox
+                  id="signup-terms"
+                  aria-label="I have read and accept the Terms & Conditions and Privacy Policy"
+                  aria-haspopup="dialog"
                   checked={acceptedTerms}
-                  onCheckedChange={(v) => setAcceptedTerms(Boolean(v))}
+                  onCheckedChange={() => dispatchLegalReview({ type: 'toggle' })}
                   className="mt-0.5"
                 />
                 <span className="text-muted-foreground">
                   I have read and accept the{" "}
-                  <Link to="/terms" target="_blank" className="font-medium text-foreground underline underline-offset-2">
+                  <span className="font-medium text-foreground underline underline-offset-2">
                     Terms &amp; Conditions
-                  </Link>{" "}
+                  </span>{" "}
                   and{" "}
-                  <Link to="/privacy" target="_blank" className="font-medium text-foreground underline underline-offset-2">
+                  <span className="font-medium text-foreground underline underline-offset-2">
                     Privacy Policy
-                  </Link>.
+                  </span>.
                 </span>
               </label>
               <Button type="submit" className="w-full rounded-full" disabled={loading || !acceptedTerms}>
@@ -199,6 +210,12 @@ function AuthPage() {
               </Button>
 
             </form>
+            <SignupLegalReview
+              open={legalReview === 'reviewing'}
+              onDismiss={() => dispatchLegalReview({ type: 'dismiss' })}
+              onAccept={() => dispatchLegalReview({ type: 'accept', documentReady: true })}
+            />
+            </>
             ) : (
             <form onSubmit={handleSignIn} className="space-y-4">
               <div className="space-y-2">
