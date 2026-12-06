@@ -196,11 +196,7 @@ function AuthPage() {
                 <span className="text-muted-foreground">
                   I have read and accept the{" "}
                   <span className="font-medium text-foreground underline underline-offset-2">
-                    Terms &amp; Conditions
-                  </span>{" "}
-                  and{" "}
-                  <span className="font-medium text-foreground underline underline-offset-2">
-                    Privacy Policy
+                    Terms &amp; Conditions and Privacy Policy
                   </span>.
                 </span>
               </label>
