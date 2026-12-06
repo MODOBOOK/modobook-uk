@@ -359,13 +359,6 @@ function BillingPage() {
                   <span className="w-8 text-center">{extraPractitioners}</span>
                   <Button size="icon" variant="outline" onClick={() => bump(setExtraPractitioners, extraPractitioners + 1)}><Plus className="h-4 w-4" /></Button>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                  <Users className="h-3 w-3" />
-                  <Link to="/dashboard/practitioners" className="underline underline-offset-2">
-                    {usedPractitioners} practitioner{usedPractitioners === 1 ? "" : "s"} on your account
-                  </Link>
-                  {minPractitioners > 0 ? ` — ${minPractitioners} charged` : " — all included"}
-                </p>
                 {minPractitioners > 0 && (
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     Counted automatically. Remove a practitioner to reduce this.
