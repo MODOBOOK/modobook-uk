@@ -38,12 +38,12 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
   component: OnboardingPage,
 });
 
-const STEPS = [
+const STEPS: { title: string; hint?: string }[] = [
   { title: "Choose your plan", hint: "Your first month is free. You can upgrade any time." },
   { title: "How would you like to start?", hint: "You can change everything later." },
   { title: "The basics", hint: "Your name, clinic and booking link." },
   { title: "Contact & location", hint: "So patients know where to find you." },
-  { title: "Your look & welcome", hint: "Optional — skip if you're in a hurry." },
+  { title: "Your look & welcome" },
 ];
 
 function OnboardingPage() {
@@ -170,7 +170,9 @@ function OnboardingPage() {
             <CheckCircle className="h-6 w-6" />
           </div>
           <h1 className="font-serif text-2xl tracking-tight">{STEPS[step].title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{STEPS[step].hint}</p>
+          {STEPS[step].hint ? (
+            <p className="mt-1 text-sm text-muted-foreground">{STEPS[step].hint}</p>
+          ) : null}
         </div>
 
         <Progress value={((step + 1) / STEPS.length) * 100} className="mb-4 h-2" />
