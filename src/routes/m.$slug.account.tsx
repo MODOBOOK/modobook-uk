@@ -1152,6 +1152,7 @@ function EditMyDetailsDialog({
                 <label className="text-xs font-medium text-muted-foreground">GP address</label>
                 <textarea
                   rows={2}
+                  spellCheck
                   className="w-full rounded-md border px-3 py-2 text-sm"
                   value={f?.gp_address ?? ""}
                   onChange={(e) => setF({ ...f, gp_address: e.target.value })}

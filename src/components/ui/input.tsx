@@ -1,11 +1,12 @@
 import * as React from "react";
 
+import { shouldSpellCheckInput } from "@/lib/spellcheck";
 import { cn } from "@/lib/utils";
 
 const ZERO_RE = /^-?0+(\.0+)?$/;
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, onFocus, onBlur, onChange, value, ...props }, ref) => {
+  ({ className, type, spellCheck, onFocus, onBlur, onChange, value, ...props }, ref) => {
     // For number fields, keep what the user is typing locally while focused so
     // parents that coerce "" -> 0 can't snap a zero back into the box.
     const [draft, setDraft] = React.useState<string | null>(null);
@@ -16,6 +17,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
     return (
       <input
         type={type}
+        spellCheck={spellCheck ?? shouldSpellCheckInput(type)}
         className={cn(
           "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
           className,
