@@ -199,9 +199,10 @@ function OnboardingPage() {
                     to="/pricing"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-primary underline underline-offset-4"
+                    className="inline-flex items-center gap-1.5 text-sm text-primary underline underline-offset-4"
                   >
-                    Compare plans &amp; features &gt;
+                    Compare plans &amp; features
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
               </div>
