@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertCanHostAssociates, canHostAssociates } from "@/lib/associates-access";
+import { assertCanHostAssociates, canHostAssociates, canRespondToAssociateInvite } from "@/lib/associates-access";
 
 
 /**
@@ -276,10 +276,7 @@ export const respondToAssociateInvite = createServerFn({ method: "POST" })
     const admin: any = supabaseAdmin;
     const { data: link } = await admin.from("clinic_associates").select("*").eq("id", data.id).maybeSingle();
     if (!link) throw new Error("Invite not found");
-    const mine =
-      link.associate_profile_id === prof.id ||
-      (prof.email && link.invited_email?.toLowerCase() === prof.email.toLowerCase());
-    if (!mine) throw new Error("This invite is not for you");
+    if (!canRespondToAssociateInvite(link, prof)) throw new Error("This invite is not for you");
 
     const { error } = await admin
       .from("clinic_associates")
