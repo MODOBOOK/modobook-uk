@@ -173,16 +173,24 @@ export const listMyAppointments = createServerFn({ method: "GET" })
     // Pending appointments without a hold are legitimate manually-created or
     // approval-pending bookings and remain visible.
     const { ownPractitionerId } = await getScope(supabase, userId);
+    const PAGE = 1000;
+    const data: any[] = [];
+    for (let from = 0; ; from += PAGE) {
     let q = supabase
       .from("appointments")
       .select("id, patient_name, patient_email, patient_phone, scheduled_date, start_time, end_time, status, payment_status, total_amount, amount_paid_cents, amount_refunded_cents, checkout_discount_cents, checkout_notes, deposit_paid_at, stripe_payment_intent_id, payment_method, card_capture_agreed_at, card_captured_at, card_capture_policy_text, checked_out_at, notes, practitioner_notes, aftercare_html, has_allergies, allergies_text, treatment_id, treatment_name_snapshot, package_purchase_id, location_id, payment_hold_expires_at, practitioner_id, treatments(name, color), locations(name), practitioners(name)")
       .eq("profile_id", profileId)
       .order("scheduled_date", { ascending: true })
-      .order("start_time", { ascending: true });
+      .order("start_time", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
     if (ownPractitionerId) q = q.eq("practitioner_id", ownPractitionerId);
-    const { data, error } = await q;
+    const { data: page, error } = await q;
     if (error) throw error;
-    return (data ?? []).filter((appointment) => {
+    data.push(...(page ?? []));
+    if (!page || page.length < PAGE) break;
+    }
+    return data.filter((appointment) => {
       const isUnpaidCheckoutHold =
         appointment.status === "pending" &&
         appointment.payment_status !== "paid" &&
