@@ -7,14 +7,15 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertCanHostAssociates } from "@/lib/associates-access";
 
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase
     .from("profiles")
-    .select("id, full_name, clinic_name, email")
+    .select("id, full_name, clinic_name, email, plan_tier")
     .eq("user_id", userId)
     .maybeSingle();
-  return data as { id: string; full_name: string | null; clinic_name: string | null; email: string | null } | null;
+  return data as { id: string; full_name: string | null; clinic_name: string | null; email: string | null; plan_tier: string | null } | null;
 }
 
 /** A link is live for oversight when accepted, or when the clinic owns both sides. */
@@ -57,6 +58,7 @@ export const openAssociatePatientRecord = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     if (!data.consentClinical || !data.consentMinimum || !data.consentLogged) {
       throw new Error("Please confirm all three statements before opening the record");
     }
@@ -200,6 +202,7 @@ export const listAssociateAccessLog = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<AccessLogEntry[]> => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) return [];
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
     const { data: link } = await admin

@@ -47,7 +47,7 @@ import { ComingSoonDialog, type ComingSoonKey } from "@/components/ComingSoonDia
 import { ClinicSwitcher } from "@/components/ClinicSwitcher";
 import { canAccessRoute, type ClinicRole } from "@/lib/staff-nav";
 import { getComingSoonKey, menuGroups, type MenuGroup, type MenuItem } from "@/lib/menu-groups";
-import { isSoloPlan, isCollectiveOnlyRoute } from "@/lib/menu-groups";
+import { isSoloPlan, isCollectiveOnlyRoute, isSoloLockedRoute } from "@/lib/menu-groups";
 import { searchMenuItems } from "@/lib/menu-search";
 import { amIAdmin } from "@/lib/admin.functions";
 
@@ -493,7 +493,7 @@ function DashboardLayout() {
           style={{ paddingBottom: "calc(6.5rem + env(safe-area-inset-bottom))" }}
         >
           <PlatformBillingGate>
-            {isSoloPlan(profile) && isCollectiveOnlyRoute(pathname) ? (
+            {isSoloPlan(profile) && isSoloLockedRoute(pathname) ? (
               <div className="mx-auto max-w-md py-16 text-center">
                 <h2 className="font-serif text-2xl">Part of MODO Collective</h2>
                 <p className="mt-2 text-sm text-muted-foreground">

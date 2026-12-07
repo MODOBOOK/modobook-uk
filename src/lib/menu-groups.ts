@@ -193,6 +193,13 @@ export function isCollectiveOnlyRoute(path: string) {
   return COLLECTIVE_ONLY_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
 }
 
+/** Solo associates may open the main page to answer clinic invitations. */
+export function isSoloLockedRoute(path: string) {
+  const normalized = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  if (normalized === "/dashboard/associates") return false;
+  return isCollectiveOnlyRoute(normalized);
+}
+
 export function isSoloPlan(profile: unknown) {
   return (profile as { plan_tier?: string | null } | null)?.plan_tier === "solo";
 }

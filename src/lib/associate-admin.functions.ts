@@ -5,24 +5,26 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertCanHostAssociates } from "@/lib/associates-access";
 
 const BUCKET = "associate-docs";
 
 async function myProfile(supabase: any, userId: string) {
   const { data } = await supabase
     .from("profiles")
-    .select("id, slug, clinic_name, full_name, email")
+    .select("id, slug, clinic_name, full_name, email, plan_tier")
     .eq("user_id", userId)
     .maybeSingle();
-  return data as { id: string; slug: string; clinic_name: string | null; full_name: string | null; email: string | null } | null;
+  return data as { id: string; slug: string; clinic_name: string | null; full_name: string | null; email: string | null; plan_tier: string | null } | null;
 }
 
-async function requireLink(admin: any, clinicProfileId: string, id: string) {
+async function requireLink(admin: any, profile: { id: string; plan_tier: string | null }, id: string) {
+  assertCanHostAssociates(profile);
   const { data: link } = await admin
     .from("clinic_associates")
     .select("*")
     .eq("id", id)
-    .eq("clinic_profile_id", clinicProfileId)
+    .eq("clinic_profile_id", profile.id)
     .maybeSingle();
   if (!link) throw new Error("Associate not found");
   return link;
@@ -38,7 +40,7 @@ export const getAssociateDetail = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
 
-    const link = await requireLink(admin, prof.id, data.id);
+    const link = await requireLink(admin, prof, data.id);
 
     let associate: any = null;
     if (link.associate_profile_id) {
@@ -114,7 +116,7 @@ export const uploadAssociateDocumentFile = createServerFn({ method: "POST" })
     if (!prof) throw new Error("Profile not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
-    const link = await requireLink(admin, prof.id, data.id);
+    const link = await requireLink(admin, prof, data.id);
 
     const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
     if (bytes.byteLength > 15 * 1024 * 1024) throw new Error("File must be under 15MB");
@@ -160,7 +162,7 @@ export const saveAssociateDocument = createServerFn({ method: "POST" })
     if (!prof) throw new Error("Profile not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
-    const link = await requireLink(admin, prof.id, data.id);
+    const link = await requireLink(admin, prof, data.id);
     if (!data.title.trim()) throw new Error("Give the document a title");
 
     const payload: Record<string, unknown> = {
@@ -201,6 +203,7 @@ export const deleteAssociateDocument = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const prof = await myProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
     const { data: row } = await admin
@@ -237,6 +240,7 @@ export const getAssociateDocumentUrl = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row?.file_path) throw new Error("No file attached");
     if (row.clinic_profile_id !== prof.id && row.associate_profile_id !== prof.id) throw new Error("Not permitted");
+    if (row.clinic_profile_id === prof.id) assertCanHostAssociates(prof);
     const { data: signed, error } = await admin.storage.from(BUCKET).createSignedUrl(row.file_path, 300);
     if (error) throw new Error(error.message);
     return { url: signed?.signedUrl as string };
@@ -261,7 +265,7 @@ export const saveAssociateMeeting = createServerFn({ method: "POST" })
     if (!prof) throw new Error("Profile not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
-    const link = await requireLink(admin, prof.id, data.id);
+    const link = await requireLink(admin, prof, data.id);
     if (!data.title.trim()) throw new Error("Give the meeting a title");
 
     const payload = {
@@ -296,6 +300,7 @@ export const deleteAssociateMeeting = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const prof = await myProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
     const { error } = await admin

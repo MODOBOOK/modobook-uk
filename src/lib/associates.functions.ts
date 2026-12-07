@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertCanHostAssociates, canHostAssociates } from "@/lib/associates-access";
 
 
 /**
@@ -40,11 +41,11 @@ export type AssociateRow = {
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase
     .from("profiles")
-    .select("id, slug, clinic_name, full_name, email, associates_enabled")
+    .select("id, slug, clinic_name, full_name, email, associates_enabled, plan_tier")
     .eq("user_id", userId)
     .maybeSingle();
   return data as
-    | { id: string; slug: string; clinic_name: string | null; full_name: string | null; email: string | null; associates_enabled: boolean }
+    | { id: string; slug: string; clinic_name: string | null; full_name: string | null; email: string | null; associates_enabled: boolean; plan_tier: string | null }
     | null;
 }
 
@@ -91,7 +92,7 @@ export const getAssociatesContext = createServerFn({ method: "GET" })
     }
 
     return {
-      enabled: !!prof.associates_enabled,
+      enabled: !!prof.associates_enabled && canHostAssociates(prof),
       profileId: prof.id,
       profileEmail: prof.email ?? null,
       associates: (associates ?? []).map((a: any) => ({
@@ -115,6 +116,7 @@ export const inviteAssociate = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     if (!prof.associates_enabled) throw new Error("Associates are not enabled for this clinic");
     const email = data.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address");
@@ -209,6 +211,7 @@ export const updateAssociate = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await (supabaseAdmin as any)
       .from("clinic_associates")
@@ -245,6 +248,7 @@ export const removeAssociate = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await (supabaseAdmin as any)
       .from("clinic_associates")
@@ -359,6 +363,7 @@ export const getAssociateOversight = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
 
@@ -418,6 +423,7 @@ export const getAssociatePatients = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const prof = await getProfile(context.supabase, context.userId);
     if (!prof) throw new Error("Profile not found");
+    assertCanHostAssociates(prof);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
     const { data: link } = await admin
@@ -497,6 +503,7 @@ export const saveAssociateIncident = createServerFn({ method: "POST" })
     if (!link) throw new Error("Link not found");
     const allowed = link.clinic_profile_id === prof.id || link.associate_profile_id === prof.id;
     if (!allowed) throw new Error("Not permitted");
+    if (link.clinic_profile_id === prof.id) assertCanHostAssociates(prof);
 
     const payload = {
       link_id: link.id,
@@ -532,6 +539,7 @@ export const listMyIncidents = createServerFn({ method: "GET" })
     const admin: any = supabaseAdmin;
     const { data: link } = await admin.from("clinic_associates").select("*").eq("id", data.link_id).maybeSingle();
     if (!link || (link.associate_profile_id !== prof.id && link.clinic_profile_id !== prof.id)) return [];
+    if (link.clinic_profile_id === prof.id && !canHostAssociates(prof)) return [];
     // Associates lose access once the link is no longer active.
     if (link.clinic_profile_id !== prof.id && link.status !== "active") return [];
     const { data: rows } = await admin
@@ -551,10 +559,13 @@ export const listAssociateIncidentsForMe = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin: any = supabaseAdmin;
 
-    const { data: rows } = await admin
+    let query = admin
       .from("associate_incidents")
-      .select("*")
-      .or(`clinic_profile_id.eq.${prof.id},associate_profile_id.eq.${prof.id}`)
+      .select("*");
+    query = canHostAssociates(prof)
+      ? query.or(`clinic_profile_id.eq.${prof.id},associate_profile_id.eq.${prof.id}`)
+      : query.eq("associate_profile_id", prof.id);
+    const { data: rows } = await query
       .order("occurred_at", { ascending: false })
       .limit(200);
 
@@ -589,6 +600,7 @@ export const setIncidentResolved = createServerFn({ method: "POST" })
     const { data: row } = await admin.from("associate_incidents").select("*").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("Incident not found");
     if (row.clinic_profile_id !== prof.id && row.associate_profile_id !== prof.id) throw new Error("Not permitted");
+    if (row.clinic_profile_id === prof.id) assertCanHostAssociates(prof);
     const { error } = await admin
       .from("associate_incidents")
       .update({ resolved_at: data.resolved ? new Date().toISOString() : null })
