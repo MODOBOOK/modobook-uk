@@ -6,11 +6,20 @@ import { getMyProfile } from "@/lib/profiles.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Upload, Trash2, Loader2, Camera } from "lucide-react";
+import { Upload, Loader2, Camera } from "lucide-react";
+import { PatientPhotoCard } from "@/components/patient/PatientPhotoCard";
 import { toast } from "sonner";
 import { useDemoGuard } from "@/hooks/use-demo-mode";
 
 export const Route = createFileRoute("/_authenticated/dashboard/patients/$id/photos")({
+  head: () => ({ meta: [
+    { title: "Patient photos | MODO" },
+    { name: "description", content: "View and manage the patient's before and after photos in MODO." },
+    { property: "og:title", content: "Patient photos | MODO" },
+    { property: "og:description", content: "View and manage the patient's before and after photos in MODO." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   ssr: false,
   component: PhotosPage,
 });
@@ -96,18 +105,7 @@ function PhotosPage() {
                 <div className="mb-2 text-sm font-medium text-muted-foreground">{label}</div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {items.map(f => (
-                    <div key={f.id} className="group relative aspect-square overflow-hidden rounded-lg border bg-muted">
-                      <img src={f.url} alt={f.filename ?? ""} className="h-full w-full object-cover" />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2 text-[10px] text-white">
-                        {new Date(f.created_at).toLocaleDateString()}
-                      </div>
-                      <button
-                        onClick={async () => { if (confirm("Delete this photo?")) { await del({ data: { id: f.id } }); reload(); } }}
-                        className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <PatientPhotoCard key={f.id} photo={f} showDate onDelete={async () => { await del({ data: { id: f.id } }); await reload(); }} />
                   ))}
                 </div>
               </div>

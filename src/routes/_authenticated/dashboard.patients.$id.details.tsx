@@ -53,6 +53,7 @@ import { chargeCardOnFile, removeCardOnFile } from "@/lib/card-on-file.functions
 import { TreatmentPlansPanel } from "@/components/TreatmentPlansPanel";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { uploadFileBatch } from "@/lib/upload-file-batch";
+import { PatientPhotoCard } from "@/components/patient/PatientPhotoCard";
 
 
 export const Route = createFileRoute("/_authenticated/dashboard/patients/$id/details")({
@@ -1122,12 +1123,7 @@ function FilesSection({ clientId, profileId, kind, title }: { clientId: string; 
       ) : kind === "photo" ? (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {rows.map(f => (
-            <div key={f.id} className="group relative aspect-square overflow-hidden rounded-lg border bg-muted">
-              <img src={f.url} alt="" className="h-full w-full object-cover" />
-              <button onClick={() => del({ data: { id: f.id } }).then(reload)} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100">
-                <X className="h-3 w-3" />
-              </button>
-            </div>
+            <PatientPhotoCard key={f.id} photo={f} onDelete={async () => { await del({ data: { id: f.id } }); await reload(); }} />
           ))}
         </div>
       ) : (

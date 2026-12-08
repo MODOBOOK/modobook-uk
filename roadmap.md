@@ -1,3 +1,7 @@
+## Patient photo controls
+- [x] Share tap-to-open previews, full-size links and always-visible confirmed deletion on both photo screens
+- [x] Verify both screens at desktop and phone widths; opening, delete confirmation and cancellation pass without deleting patient records
+
 # Mobile redesign — practitioner dashboard
 
 ## Sign-up legal review
