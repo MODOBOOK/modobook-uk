@@ -1,3 +1,7 @@
+## Admin active subscription count
+- [x] Count paid active Stripe subscriptions, excluding trials and complimentary accounts; preserve account suspension controls
+- [x] Five counting tests pass; signed-in admin card shows 31 before and after reload; build OK. Preview only, not published.
+
 ## Platform subscription failure alerts
 - [x] Add Stripe payment-failure emails for all current platform admins, independent of clinic notices
 - [x] Six tests pass for current/new/removed admins, stable per-invoice/attempt/admin IDs, recipient isolation, missing emails and empty admin lists; build OK. Both current admin emails are unsuppressed. No real failure or email send triggered; preview only.

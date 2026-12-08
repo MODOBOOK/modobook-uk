@@ -48,3 +48,4 @@
 - Patient-details photo uploads use uploadFileBatch and unique storage paths per file. Why: multiple selections must save every photo without collisions or stopping after one failure.
 - Patient photo galleries share PatientPhotoCard for viewing and confirmed deletion with always-visible touch controls. Why: both screens must stay usable without hover.
 - Platform subscription failure emails resolve recipients from user_roles admin entries and Auth emails in platform-payment-alert.server.ts, with invoice/attempt/admin message IDs. Why: all current platform admins receive independently deduplicated alerts, never clinic staff managers.
+- Admin overview uses an exact server-side subscription count after its admin check, filtering active, non-comped Stripe subscriptions. Why: account suspension and row limits must not distort the paid subscription total.

@@ -25,10 +25,12 @@ export const adminOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
-    const [pracs, admins, invites] = await Promise.all([
+    const { countPaidActiveSubscriptions } = await import('./admin-subscription-count.server');
+    const [pracs, admins, invites, activeSubscriptions] = await Promise.all([
       context.supabase.rpc("admin_list_practitioners"),
       context.supabase.rpc("admin_list_admins"),
       context.supabase.rpc("admin_list_invites"),
+      countPaidActiveSubscriptions(context.supabase),
     ]);
     if (pracs.error) throw pracs.error;
     if (admins.error) throw admins.error;
@@ -37,6 +39,7 @@ export const adminOverview = createServerFn({ method: "GET" })
       practitioners: pracs.data ?? [],
       admins: admins.data ?? [],
       invites: invites.data ?? [],
+      activeSubscriptions,
     };
   });
 

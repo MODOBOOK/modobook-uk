@@ -42,6 +42,15 @@ import { DemoLaunchCard } from "@/components/admin/DemoLaunchCard";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   ssr: false,
+  head: () => ({ meta: [
+    { title: 'Platform admin | MODO' },
+    { name: 'description', content: 'Manage MODO practitioners, paid subscriptions and platform access.' },
+    { property: 'og:title', content: 'Platform admin | MODO' },
+    { property: 'og:description', content: 'Manage MODO practitioners, paid subscriptions and platform access.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary' },
+    { name: 'robots', content: 'noindex' },
+  ] }),
   loader: async () => {
     const me = await amIAdmin();
     if (!me.admin) throw new Error("You do not have admin access.");
@@ -173,8 +182,8 @@ function AdminPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Practitioners" value={practitioners.length} />
         <Stat
-          label="Active"
-          value={practitioners.filter((p) => p.active).length}
+          label="Active subscriptions"
+          value={data.activeSubscriptions}
         />
         <Stat
           label="Total bookings"
