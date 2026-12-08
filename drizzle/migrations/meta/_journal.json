@@ -183,6 +183,13 @@
       "when": 1796420147819,
       "tag": "0025_sms_blast_test_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796772798048,
+      "tag": "0026_discount_days_use_appointment_date",
+      "breakpoints": true
     }
   ]
 }
