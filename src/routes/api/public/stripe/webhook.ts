@@ -1127,6 +1127,21 @@ export const Route = createFileRoute("/api/public/stripe/webhook")({
                 } catch (e) {
                   console.error("[stripe-webhook] arrears email failed", e);
                 }
+                // Separate from the clinic notice: notify every current platform admin.
+                try {
+                  const { notifyPlatformPaymentFailure } = await import("@/lib/platform-payment-alert.server");
+                  await notifyPlatformPaymentFailure(supabaseAdmin, {
+                    profileId,
+                    stripeInvoiceId: inv.id!,
+                    amountDueCents: Number(inv.amount_due ?? 0),
+                    currency: (inv.currency ?? "gbp").toLowerCase(),
+                    hostedInvoiceUrl: inv.hosted_invoice_url ?? null,
+                    attemptCount: Number(inv.attempt_count ?? 0),
+                    failureReason: anyInv.last_finalization_error?.message ?? "Payment failed — see Stripe for decline details",
+                  });
+                } catch (e) {
+                  console.error("[stripe-webhook] platform admin payment alert failed", e);
+                }
               } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
                 const { getStripeStable } = await import("@/lib/stripe.server");
                 const { syncRecoveryPaymentMethod } = await import("@/lib/subscription-recovery.server");

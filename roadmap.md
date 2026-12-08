@@ -1,3 +1,7 @@
+## Platform subscription failure alerts
+- [x] Add Stripe payment-failure emails for all current platform admins, independent of clinic notices
+- [x] Six tests pass for current/new/removed admins, stable per-invoice/attempt/admin IDs, recipient isolation, missing emails and empty admin lists; build OK. Both current admin emails are unsuppressed. No real failure or email send triggered; preview only.
+
 ## Patient photo controls
 - [x] Share tap-to-open previews, full-size links and always-visible confirmed deletion on both photo screens
 - [x] Verify both screens at desktop and phone widths; opening, delete confirmation and cancellation pass without deleting patient records
