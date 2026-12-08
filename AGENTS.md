@@ -45,3 +45,4 @@
 - Gift-card checkout uses giftCardPaymentMethods and disables adaptive currency conversion. Why: Stripe can hide GBP-only Clearpay when checkout converts to the visitor's local currency.
 - SMS blast tests use persisted blast IDs and a service-only atomic test ledger before sending. Why: reloads, concurrent clicks and client edits must not reset the one-test allowance.
 - Sign-up legal review shares PrivacyPolicyContent with the public policy page and uses legalReviewReducer for explicit acceptance. Why: both views must show identical wording and dismissal must never tick the box.
+- Patient-details photo uploads use uploadFileBatch and unique storage paths per file. Why: multiple selections must save every photo without collisions or stopping after one failure.

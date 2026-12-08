@@ -52,6 +52,7 @@ import { createPaymentLink } from "@/lib/payment-links.functions";
 import { chargeCardOnFile, removeCardOnFile } from "@/lib/card-on-file.functions";
 import { TreatmentPlansPanel } from "@/components/TreatmentPlansPanel";
 import { whatsappLink } from "@/lib/whatsapp-link";
+import { uploadFileBatch } from "@/lib/upload-file-batch";
 
 
 export const Route = createFileRoute("/_authenticated/dashboard/patients/$id/details")({
@@ -1085,19 +1086,25 @@ function FilesSection({ clientId, profileId, kind, title }: { clientId: string; 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [clientId]);
 
   const demo = useDemoGuard();
-  async function onFile(file: File) {
+  async function onFiles(files: File[]) {
     if (demo.blocked()) return;
-    if (!profileId) return;
+    if (!profileId || busy || files.length === 0) return;
     setBusy(true);
     try {
+      const result = await uploadFileBatch(files, async file => {
       const ext = file.name.split(".").pop()?.toLowerCase() || (kind === "photo" ? "jpg" : "pdf");
-      const path = `${profileId}/clients/${clientId}/${kind}/${Date.now()}.${ext}`;
+      const path = `${profileId}/clients/${clientId}/${kind}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("clinic-assets").upload(path, file, { upsert: false, contentType: file.type });
       if (error) throw error;
       const { data } = await supabase.storage.from("clinic-assets").createSignedUrl(path, TEN_YEARS);
       if (!data) throw new Error("Sign failed");
       await add({ data: { client_id: clientId, kind, url: data.signedUrl, filename: file.name } });
-      reload();
+      });
+      await reload();
+      if (result.uploaded > 0) toast.success(`${result.uploaded} ${kind === "photo" ? (result.uploaded === 1 ? "photo" : "photos") : "file"} uploaded`);
+      for (const { file, error } of result.failures) {
+        toast.error(`${file.name}: ${error instanceof Error ? error.message : "Upload failed"}`);
+      }
     } catch (e: any) { toast.error(e.message ?? "Upload failed"); }
     finally { setBusy(false); }
   }
@@ -1109,7 +1116,7 @@ function FilesSection({ clientId, profileId, kind, title }: { clientId: string; 
         Add
       </Button>
     }>
-      <input ref={inputRef} type="file" accept={kind === "photo" ? "image/*" : "application/pdf,image/*"} className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+      <input ref={inputRef} type="file" aria-label={kind === "photo" ? "Upload patient photos" : "Upload private prescription"} multiple={kind === "photo"} accept={kind === "photo" ? "image/*" : "application/pdf,image/*"} className="hidden" onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(files); }} />
       {rows.length === 0 ? (
         <div className="py-3 text-center text-xs text-muted-foreground">No {title.toLowerCase()} yet</div>
       ) : kind === "photo" ? (
