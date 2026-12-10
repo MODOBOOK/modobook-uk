@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { listClinicalNoteTemplates } from "@/lib/clinical-note-templates.functions";
+import { listClinicalNoteTemplates, getClinicalNoteTemplateSettings } from "@/lib/clinical-note-templates.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { FileText, Search } from "lucide-react";
-import { templatesForScope, type NoteTemplate } from "@/lib/note-templates";
+import { type NoteTemplate } from "@/lib/note-templates";
+import { visibleNoteTemplates } from "@/lib/visible-note-templates";
 
 type Scope = NonNullable<NoteTemplate["scope"]>[number];
 
@@ -36,11 +37,10 @@ export function NoteTemplatePicker({
   const [q, setQ] = useState("");
 
   const list = useServerFn(listClinicalNoteTemplates);
+  const getSettings = useServerFn(getClinicalNoteTemplateSettings);
+  const settings = useQuery({ queryKey: ["clinical-note-template-settings", profileId], queryFn: () => getSettings({ data: { profileId } }), enabled: open && !!profileId, staleTime: 0 });
   const saved = useQuery({ queryKey: ["clinical-note-templates", profileId], queryFn: () => list({ data: { profileId } }), enabled: open && !!profileId, staleTime: 0 });
-  const templates = useMemo(() => [
-    ...(saved.data ?? []).map((t) => ({ id: t.id, label: t.title, body: t.body, category: `My Templates — ${t.category}` })),
-    ...templatesForScope(scope),
-  ], [scope, saved.data]);
+  const templates = useMemo(() => visibleNoteTemplates(saved.data ?? [], scope, settings.data?.showSystemTemplates === true), [scope, saved.data, settings.data]);
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     if (!query) return templates;
@@ -80,6 +80,8 @@ export function NoteTemplatePicker({
 
           <p className="text-xs text-muted-foreground">Create and edit your saved templates in Services &amp; forms → Clinical note templates. Check inserted wording for this patient.</p>
           {saved.isFetching && <p className="text-xs text-muted-foreground">Loading your saved templates…</p>}
+          {settings.isFetching && <p className="text-xs text-muted-foreground">Loading template settings…</p>}
+          {settings.isError && <div className="text-sm text-destructive">Could not load template settings. <Button type="button" variant="outline" size="sm" onClick={() => settings.refetch()}>Retry template settings</Button></div>}
           {saved.isError && <div className="text-sm text-destructive">Could not load your saved templates. <Button type="button" variant="outline" size="sm" onClick={() => saved.refetch()}>Retry saved templates</Button></div>}
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -93,8 +95,8 @@ export function NoteTemplatePicker({
           </div>
 
           <div className="-mx-1 max-h-[55vh] overflow-y-auto px-1 pb-1">
-            {grouped.length === 0 && (
-              <p className="py-8 text-center text-xs text-muted-foreground">No templates match “{q}”.</p>
+            {grouped.length === 0 && !saved.isFetching && !settings.isFetching && (
+              <p className="py-8 text-center text-xs text-muted-foreground">{q ? `No templates match “${q}”.` : "No templates available. Add your own in Services & forms → Clinical note templates."}</p>
             )}
             {grouped.map(([category, items]) => (
               <div key={category} className="mb-2 last:mb-0">

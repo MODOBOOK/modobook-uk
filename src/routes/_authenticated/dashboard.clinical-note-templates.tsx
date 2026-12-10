@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getMyProfile } from "@/lib/profiles.functions";
-import { listClinicalNoteTemplates } from "@/lib/clinical-note-templates.functions";
+import { listClinicalNoteTemplates, getClinicalNoteTemplateSettings } from "@/lib/clinical-note-templates.functions";
 import { ClinicalNoteTemplatesPanel } from "@/components/settings/ClinicalNoteTemplatesPanel";
 
 export const Route = createFileRoute("/_authenticated/dashboard/clinical-note-templates")({
@@ -8,10 +8,13 @@ export const Route = createFileRoute("/_authenticated/dashboard/clinical-note-te
   loader: async ({ context }) => {
     const profile = await getMyProfile();
     if (!profile) throw new Error("No profile");
-    await context.queryClient.ensureQueryData({
+    await Promise.all([context.queryClient.ensureQueryData({
       queryKey: ["clinical-note-templates", profile.id],
       queryFn: () => listClinicalNoteTemplates({ data: { profileId: profile.id } }),
-    });
+    }), context.queryClient.ensureQueryData({
+      queryKey: ["clinical-note-template-settings", profile.id],
+      queryFn: () => getClinicalNoteTemplateSettings({ data: { profileId: profile.id } }),
+    })]);
     return { profile };
   },
   head: () => ({ meta: [

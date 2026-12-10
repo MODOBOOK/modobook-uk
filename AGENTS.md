@@ -52,3 +52,4 @@
 - Discount-code days_of_week restrictions are checked against the appointment date (falling back to today in London only when no date is known). Why: weekend-only codes must be bookable on weekdays for weekend appointments.
 
 - Clinical note templates are clinic-scoped, managed on their dedicated Services & forms page through authenticated owner-only functions, and selected via the shared NoteTemplatePicker with an explicit clinic id; active staff can read templates. Why: reusable wording must stay isolated and patient note-taking must not become template management.
+- System note-template visibility is stored on profiles, changed only by the clinic owner, and applied through visibleNoteTemplates in every shared picker; custom templates stay visible. Why: the clinic's saved choice must agree across patient notes and consultations.

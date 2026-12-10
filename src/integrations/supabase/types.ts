@@ -8254,6 +8254,7 @@ export type Database = {
           rota_anchor_date: string | null
           save_card_on_file: boolean
           show_prices_on_booking: boolean
+          show_system_note_templates: boolean
           slug: string | null
           sms_channels: NonNullable<Json>
           sms_reminders_enabled: boolean
@@ -8405,6 +8406,7 @@ export type Database = {
           rota_anchor_date?: string | null
           save_card_on_file?: boolean
           show_prices_on_booking?: boolean
+          show_system_note_templates?: boolean
           slug?: string | null
           sms_channels?: NonNullable<Json>
           sms_reminders_enabled?: boolean
@@ -8555,6 +8557,7 @@ export type Database = {
           rota_anchor_date?: string | null
           save_card_on_file?: boolean
           show_prices_on_booking?: boolean
+          show_system_note_templates?: boolean
           slug?: string | null
           sms_channels?: NonNullable<Json>
           sms_reminders_enabled?: boolean

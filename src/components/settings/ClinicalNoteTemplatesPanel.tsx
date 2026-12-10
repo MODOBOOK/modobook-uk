@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { listClinicalNoteTemplates, saveClinicalNoteTemplate, deleteClinicalNoteTemplate } from "@/lib/clinical-note-templates.functions";
+import { listClinicalNoteTemplates, saveClinicalNoteTemplate, deleteClinicalNoteTemplate, getClinicalNoteTemplateSettings, saveClinicalNoteTemplateSettings } from "@/lib/clinical-note-templates.functions";
 import { clinicalNoteTemplateSchema, type ClinicalNoteTemplateInput } from "@/lib/clinical-note-template-schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -15,7 +16,12 @@ export function ClinicalNoteTemplatesPanel({ profileId, canManage }: { profileId
   const list = useServerFn(listClinicalNoteTemplates);
   const save = useServerFn(saveClinicalNoteTemplate);
   const remove = useServerFn(deleteClinicalNoteTemplate);
+  const getSettings = useServerFn(getClinicalNoteTemplateSettings);
+  const saveSettings = useServerFn(saveClinicalNoteTemplateSettings);
   const queryClient = useQueryClient();
+  const settingsKey = ["clinical-note-template-settings", profileId];
+  const { data: settings } = useSuspenseQuery({ queryKey: settingsKey, queryFn: () => getSettings({ data: { profileId } }) });
+  const settingsMutation = useMutation({ mutationFn: saveSettings, onSuccess: async (data) => { queryClient.setQueryData(settingsKey, data); await queryClient.invalidateQueries({ queryKey: settingsKey }); toast.success("Template setting saved"); }, onError: () => toast.error("Could not save the template setting. Please try again.") });
   const { data: templates } = useSuspenseQuery({ queryKey: ["clinical-note-templates", profileId], queryFn: () => list({ data: { profileId } }) });
   const [draft, setDraft] = useState<ClinicalNoteTemplateInput | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
@@ -29,6 +35,10 @@ export function ClinicalNoteTemplatesPanel({ profileId, canManage }: { profileId
       <CardDescription>Save reusable wording for patient-profile notes and consultations. Manage templates here; inserted notes remain editable for each patient.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-3">
+        <div className="min-w-0"><Label htmlFor="show-system-note-templates">Show MODO system templates</Label><p className="mt-1 text-xs text-muted-foreground">Include MODO's ready-made templates in patient notes and consultations. Your own saved templates remain available when this is off.</p></div>
+        <Switch id="show-system-note-templates" checked={settings.showSystemTemplates} disabled={!canManage || settingsMutation.isPending} onCheckedChange={(showSystemTemplates) => settingsMutation.mutate({ data: { showSystemTemplates } })} />
+      </div>
       <p className="text-xs text-muted-foreground">Keep templates generic — do not include patient names or personal details. Review the wording before saving any patient's note.</p>
       {canManage ? <Button type="button" variant="outline" onClick={() => setDraft({ title: "", category: "General", body: "" })}>New note template</Button> : <p className="text-sm text-muted-foreground">The clinic owner manages these templates.</p>}
       {!templates.length && <p className="text-sm text-muted-foreground">No saved templates yet.</p>}

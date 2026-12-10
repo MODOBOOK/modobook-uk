@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN show_system_note_templates boolean NOT NULL DEFAULT true; COMMENT ON COLUMN public.profiles.show_system_note_templates IS 'Controls MODO system templates in patient-note and consultation pickers; custom templates remain available.';

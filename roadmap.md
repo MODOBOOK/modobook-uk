@@ -172,3 +172,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 - [x] Lock dashboards immediately and preserve billing access; open preview sessions recheck every 10 seconds
 - [x] Pause public booking after three days from first failure; enforce single/multi checkout and direct links
 - [x] 83 tests pass; verified signed-in billing and overdue public page/direct treatment link; no actual payment collected or locked-owner session tested. Database rules live; page/checkout updates preview-only until publish.
+
+## System note template switch
+- [x] Save clinic-level system template preference and add the switch
+- [x] Apply preference to shared patient and consultation pickers; 15 tests passed, desktop/mobile checked, off/on exercised with mocked responses (no live setting changed)

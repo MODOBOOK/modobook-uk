@@ -3,6 +3,28 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clinicalNoteTemplateSchema } from "./clinical-note-template-schema";
 
+export const getClinicalNoteTemplateSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ profileId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { activeProfileId } = await import("./clinic-context.server");
+    if (await activeProfileId(context.supabase, context.userId) !== data.profileId) throw new Error("Please reopen this clinic's notes.");
+    const result = await context.supabase.from("profiles").select("show_system_note_templates").eq("id", data.profileId).single();
+    if (result.error) throw result.error;
+    return { showSystemTemplates: result.data.show_system_note_templates };
+  });
+
+export const saveClinicalNoteTemplateSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ showSystemTemplates: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { assertClinicOwner } = await import("./clinic-context.server");
+    const profileId = await assertClinicOwner(context.supabase, context.userId);
+    const result = await context.supabase.from("profiles").update({ show_system_note_templates: data.showSystemTemplates }).eq("id", profileId).select("show_system_note_templates").single();
+    if (result.error) throw result.error;
+    return { showSystemTemplates: result.data.show_system_note_templates };
+  });
+
 export const listClinicalNoteTemplates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ profileId: z.string().uuid() }).parse(input))
