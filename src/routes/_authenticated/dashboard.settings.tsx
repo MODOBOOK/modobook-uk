@@ -10,16 +10,30 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { SaveReminder } from "@/components/SaveReminder";
+import { ClinicalNoteTemplatesPanel } from "@/components/settings/ClinicalNoteTemplatesPanel";
+import { listClinicalNoteTemplates } from "@/lib/clinical-note-templates.functions";
 
 
 
 export const Route = createFileRoute("/_authenticated/dashboard/settings")({
   ssr: false,
-  loader: async () => {
+  loader: async ({ context }) => {
     const profile = await getMyProfile();
     if (!profile) throw new Error("No profile");
+    await context.queryClient.ensureQueryData({ queryKey: ["clinical-note-templates", profile.id], queryFn: () => listClinicalNoteTemplates({ data: { profileId: profile.id } }) });
     return { profile };
   },
+  head: () => ({ meta: [
+    { title: "Settings | MODO" },
+    { name: "description", content: "Manage clinic booking settings and reusable clinical note templates." },
+    { property: "og:title", content: "Settings | MODO" },
+    { property: "og:description", content: "Manage clinic booking settings and reusable clinical note templates." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
+  errorComponent: () => <p className="p-6">Could not load Settings. Please reload to try again.</p>,
+  notFoundComponent: () => <p className="p-6">Settings not found.</p>,
   component: SettingsPage,
 });
 
@@ -138,6 +152,7 @@ const [saving, setSaving] = useState(false);
         </p>
       </div>
       <SaveReminder />
+      <ClinicalNoteTemplatesPanel profileId={profile.id} canManage={profile.__is_owner === true} />
 
 
       {/* BOOKING WINDOW */}

@@ -288,7 +288,7 @@ export function ConsultationWizard() {
         {step === 3 && <Step3 profileId={c.profile_id} consultationId={c.id} assessment={c.assessment} photos={c.before_photos} onChangeAssess={(v: any) => setField("assessment", v)} onChangePhotos={(v: any) => setField("before_photos", v)} />}
         {step === 4 && (
           <>
-            <Step4 plan={c.treatment_plan} onChange={(v: any) => setField("treatment_plan", v)} />
+            <Step4 profileId={c.profile_id} plan={c.treatment_plan} onChange={(v: any) => setField("treatment_plan", v)} />
             {c.patient_id && (
               <div className="pt-4 border-t mt-4">
                 <TreatmentPlansPanel clientId={c.patient_id} consultationId={c.id} profileId={c.profile_id} />
@@ -298,7 +298,7 @@ export function ConsultationWizard() {
         )}
         {step === 5 && <Step5 consultationId={c.id} consent={c.consent} patientName={c.patient_name} onChange={(v: any) => setField("consent", v)} onLinked={(pid: string) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />}
         {step === 6 && <Step6 profileId={c.profile_id} consultationId={c.id} photos={c.after_photos} onChange={(v: any) => setField("after_photos", v)} />}
-        {step === 7 && <Step7 log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />}
+        {step === 7 && <Step7 profileId={c.profile_id} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />}
         {step === 8 && <Step8 invoice={c.invoice} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} onComplete={complete} completed={c.status === "completed"} />}
       </CardContent></Card>
 
@@ -472,6 +472,7 @@ function Step3({ profileId, consultationId, assessment, photos, onChangeAssess, 
         <div className="flex items-center justify-between gap-2">
           <Label>Clinical assessment</Label>
           <NoteTemplatePicker
+            profileId={profileId}
             scope="assessment"
             variant="ghost"
             onInsert={(text) => onChangeAssess({ ...assessment, notes: appendTemplate(assessment?.notes ?? "", text) })}
@@ -486,7 +487,7 @@ function Step3({ profileId, consultationId, assessment, photos, onChangeAssess, 
   );
 }
 
-function Step4({ plan, onChange }: any) {
+function Step4({ profileId, plan, onChange }: any) {
   return (
     <div className="space-y-4">
       <Header n={4} title="Treatment plan" subtitle="What you recommend." />
@@ -494,6 +495,7 @@ function Step4({ plan, onChange }: any) {
         <div className="flex items-center justify-between gap-2">
           <Label>Recommended treatments & plan</Label>
           <NoteTemplatePicker
+            profileId={profileId}
             scope="plan"
             variant="ghost"
             onInsert={(text) => onChange({ ...plan, text: appendTemplate(plan?.text ?? "", text) })}
@@ -745,7 +747,7 @@ function Step6({ profileId, consultationId, photos, onChange }: any) {
   );
 }
 
-function Step7({ log, onChange }: any) {
+function Step7({ profileId, log, onChange }: any) {
   const products: LogProduct[] = log?.products ?? [];
   const update = (i: number, v: LogProduct) => {
     const next = products.slice(); next[i] = v;
@@ -801,6 +803,7 @@ function Step7({ log, onChange }: any) {
         <div className="flex items-center justify-between gap-2">
           <Label>Aftercare advice given</Label>
           <NoteTemplatePicker
+            profileId={profileId}
             scope="aftercare"
             variant="ghost"
             onInsert={(text) => onChange({ ...log, aftercare: appendTemplate(log?.aftercare ?? "", text) })}

@@ -400,7 +400,7 @@ function PatientProfilePage() {
 
 
       {/* Notes */}
-      <NotesSection clientId={id} patient={client} />
+      <NotesSection clientId={id} patient={client} profileId={profileId} />
 
       {/* Photos */}
       <FilesSection clientId={id} profileId={profileId} kind="photo" title="Photos" />
@@ -719,7 +719,7 @@ function CardOnFileSection({ client, onReload }: { client: any; onReload: () => 
   );
 }
 
-function NotesSection({ clientId, patient }: { clientId: string; patient: any }) {
+function NotesSection({ clientId, patient, profileId }: { clientId: string; patient: any; profileId: string }) {
   const list = useServerFn(listClientNotes);
   const listConsultNotes = useServerFn(listConsultationNotesForClient);
   const up = useServerFn(upsertClientNote);
@@ -1017,6 +1017,7 @@ function NotesSection({ clientId, patient }: { clientId: string; patient: any })
                     {showMap ? "Hide diagram" : "Treatment diagram"}
                   </Button>
                   <NoteTemplatePicker
+                    profileId={profileId}
                     scope="note"
                     onInsert={(text) => setEditing((e) => (e ? { ...e, body: appendTemplate(e.body, text) } : e))}
                   />

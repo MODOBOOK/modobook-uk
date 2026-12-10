@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { listClinicalNoteTemplates } from "@/lib/clinical-note-templates.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,6 +15,7 @@ type Scope = NonNullable<NoteTemplate["scope"]>[number];
 interface Props {
   /** Called with the template text — insert or append into your field. */
   onInsert: (text: string) => void;
+  profileId: string;
   scope?: Scope;
   label?: string;
   size?: "sm" | "default";
@@ -21,6 +25,7 @@ interface Props {
 
 export function NoteTemplatePicker({
   onInsert,
+  profileId,
   scope = "note",
   label = "Use a template",
   size = "sm",
@@ -30,7 +35,12 @@ export function NoteTemplatePicker({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
 
-  const templates = useMemo(() => templatesForScope(scope), [scope]);
+  const list = useServerFn(listClinicalNoteTemplates);
+  const saved = useQuery({ queryKey: ["clinical-note-templates", profileId], queryFn: () => list({ data: { profileId } }), enabled: open && !!profileId, staleTime: 0 });
+  const templates = useMemo(() => [
+    ...(saved.data ?? []).map((t) => ({ id: t.id, label: t.title, body: t.body, category: `My Templates — ${t.category}` })),
+    ...templatesForScope(scope),
+  ], [scope, saved.data]);
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     if (!query) return templates;
@@ -68,6 +78,9 @@ export function NoteTemplatePicker({
             </DialogDescription>
           </DialogHeader>
 
+          <p className="text-xs text-muted-foreground">Create and edit your saved templates in Settings. Check inserted wording for this patient.</p>
+          {saved.isFetching && <p className="text-xs text-muted-foreground">Loading your saved templates…</p>}
+          {saved.isError && <div className="text-sm text-destructive">Could not load your saved templates. <Button type="button" variant="outline" size="sm" onClick={() => saved.refetch()}>Retry saved templates</Button></div>}
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -99,7 +112,7 @@ export function NoteTemplatePicker({
                         setOpen(false);
                         setQ("");
                       }}
-                      style={{ height: 34 }}
+                      style={{ minHeight: 44 }}
                       className="flex w-full items-center overflow-hidden bg-card px-3 text-left leading-none transition hover:bg-primary/5"
                     >
                       <span className="block max-w-full truncate whitespace-nowrap text-sm font-medium">

@@ -1,3 +1,8 @@
+## Custom clinical note templates
+- [x] Store clinic-private saved templates with owner-only management and active-staff read access
+- [x] Settings-only template management and shared insertion in patient/consultation notes
+- [x] Six permission/validation tests pass; browser verified creation/edit/reload, patient-note append and free editing, consultation Plan selection, mobile controls and confirmed deletion. Temporary template removed; no real patient note or consultation changed. Build OK; preview only.
+
 ## Admin active subscription count
 - [x] Count paid active Stripe subscriptions, excluding trials and complimentary accounts; preserve account suspension controls
 - [x] Five counting tests pass; signed-in admin card shows 31 before and after reload; build OK. Preview only, not published.
