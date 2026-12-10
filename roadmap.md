@@ -187,3 +187,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 - [x] Desktop (1280px) and phone (390px) checks passed: both sections absent from Overview, saved Tox Plan agreement wording opens, invoice creator/history opens in Photos & Docs; build OK. No records changed or invoices sent.
 - [x] Group existing sections into Overview, Clinical, Appointments & History and Photos & Docs; preserve old deep links and records
 - [x] Desktop (1280px) and phone (390px) browser checks pass for all four tabs, field order, invoices, new-note cancellation, cancelled appointments, manual-event cancellation, document chooser, medication-editor cancellation and old deep-link redirects; 17 template/upload tests pass; build OK. No records changed, sends, charges or publish performed.
+
+## Notes header mobile layout
+- [x] Phone: Notes title with PDF export on row one, New note beside Treatment diagram as two equal buttons on row two; wide screens unchanged
+- [x] Phone (393px) and desktop (1280px) checks passed: both editors open and close, PDF enabled for a patient with notes, Appointments header untouched, no horizontal overflow; build OK, preview only
