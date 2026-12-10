@@ -66,7 +66,7 @@ export function PatientPhotoTimeline({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Before / After timeline</h2>
+        <h2 className="text-lg font-semibold">Photos</h2>
         <div>
           <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={e => upload(e.target.files)} />
           <Button size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
