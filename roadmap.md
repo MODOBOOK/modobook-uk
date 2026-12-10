@@ -191,3 +191,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 ## Notes header mobile layout
 - [x] Phone: Notes title with PDF export on row one, New note beside Treatment diagram as two equal buttons on row two; wide screens unchanged
 - [x] Phone (393px) and desktop (1280px) checks passed: both editors open and close, PDF enabled for a patient with notes, Appointments header untouched, no horizontal overflow; build OK, preview only
+
+## Patient quick action buttons equal size
+- [x] All buttons in the patient quick actions bar made the same size (160px wide; 44px tall on phones, 32px on desktop); desktop wraps onto extra rows so none are hidden
+- [x] Measured in the browser at 393px and 1280px: all eight buttons equal width and height; build OK; preview only

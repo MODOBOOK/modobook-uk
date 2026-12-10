@@ -195,37 +195,37 @@ export function PatientRecordSections({ id, section, children }: { id: string; s
 
       {/* Quick actions bar — horizontally scrollable on mobile */}
       <div className="rounded-xl border bg-card shadow-sm lg:sticky lg:top-24 lg:z-10 lg:bg-card/95 lg:backdrop-blur">
-        <div className="flex items-center gap-2 overflow-x-auto px-2 py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <Button size="sm" variant="default" className="shrink-0" asChild>
+        <div className="flex items-center gap-2 overflow-x-auto px-2 py-2 lg:flex-wrap [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <Button size="sm" variant="default" className="w-[160px] shrink-0 max-lg:h-11" asChild>
             <Link to="/dashboard/new-appointment" search={{ clientId: client.id }}><CalendarPlus className="mr-1.5 h-4 w-4" />Book</Link>
           </Button>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setEmailOpen(true)} disabled={!client.email}>
+          <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" onClick={() => setEmailOpen(true)} disabled={!client.email}>
             <Mail className="mr-1.5 h-4 w-4" />Email
           </Button>
           {client.phone && (
-            <Button size="sm" variant="outline" className="shrink-0" asChild onClick={async () => {
+            <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" asChild onClick={async () => {
               await logComm({ data: { clientId: id, channel: "sms", body: "(opened SMS app)" } }); setCommsRefresh(x => x + 1);
             }}>
               <a href={`sms:${client.phone}`}><MessageSquare className="mr-1.5 h-4 w-4" />SMS</a>
             </Button>
           )}
           {patientWaHref && (
-            <Button size="sm" variant="outline" className="shrink-0" asChild>
+            <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" asChild>
               <a href={patientWaHref} target="_blank" rel="noreferrer">
                 <MessageSquare className="mr-1.5 h-4 w-4" />WhatsApp
               </a>
             </Button>
           )}
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setPayLinkOpen(true)}>
+          <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" onClick={() => setPayLinkOpen(true)}>
             <CreditCard className="mr-1.5 h-4 w-4" />Payment link
           </Button>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setSendFormOpen(true)}>
+          <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" onClick={() => setSendFormOpen(true)}>
             <FileText className="mr-1.5 h-4 w-4" />Send form
           </Button>
-          {section === "clinical" && <Button size="sm" variant="outline" className="shrink-0" onClick={() => setSendConsentKey((x) => x + 1)}>
+          {section === "clinical" && <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" onClick={() => setSendConsentKey((x) => x + 1)}>
             <FileSignature className="mr-1.5 h-4 w-4" />Send consent
           </Button>}
-          <Button size="sm" variant="outline" className="shrink-0" onClick={async () => {
+          <Button size="sm" variant="outline" className="w-[160px] shrink-0 max-lg:h-11" onClick={async () => {
             try {
               const r: any = await createConsult({ data: { patient_name: client.full_name, patient_email: client.email || undefined, patient_phone: client.phone || undefined, patient_id: client.id } });
               if (!r?.id) throw new Error("No consultation id returned");
