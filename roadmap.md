@@ -176,7 +176,3 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 ## System note template switch
 - [x] Save clinic-level system template preference and add the switch
 - [x] Apply preference to shared patient and consultation pickers; 15 tests passed, desktop/mobile checked, off/on exercised with mocked responses (no live setting changed)
-
-## Patient Personal details compact
-- [x] Two-column grid with one consolidated address, blank fields hidden, Preferred contact row removed from the card
-- [x] Desktop and phone verified with a temporary test patient (created and deleted by this check); build OK, preview only
