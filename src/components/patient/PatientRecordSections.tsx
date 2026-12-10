@@ -444,12 +444,12 @@ function Section({ title, children, onEdit, actionsRight }: { title: string; chi
   );
 }
 
-function SectionDark({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
+function SectionDark({ title, children, actions, actionsClassName = "flex gap-2" }: { title: string; children: React.ReactNode; actions?: React.ReactNode; actionsClassName?: string }) {
   return (
     <div className="overflow-hidden rounded-xl border">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-3 text-primary-foreground">
-        <h2 className="text-sm font-bold uppercase tracking-wider">{title}</h2>
-        <div className="flex gap-2">{actions}</div>
+        <h2 className="min-w-0 truncate text-sm font-bold uppercase tracking-wider">{title}</h2>
+        <div className={actionsClassName}>{actions}</div>
       </div>
       <div className="bg-card">{children}</div>
     </div>
@@ -779,11 +779,12 @@ function NotesSection({ clientId, patient, profileId }: { clientId: string; pati
   return (
     <SectionDark
       title={`Notes${rows.length ? ` (${rows.length})` : ""}`}
+      actionsClassName="contents sm:flex sm:items-center sm:gap-1.5"
       actions={
-        <div className="flex flex-wrap items-center gap-1.5">
+        <>
           <Button
             size="sm" variant="ghost"
-            className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
+            className="shrink-0 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
             onClick={() => exportPdf(anySelected ? "selected" : "all")}
             disabled={exporting || rows.length === 0}
             title={anySelected ? "Download selected as PDF" : "Download all as PDF"}
@@ -791,17 +792,19 @@ function NotesSection({ clientId, patient, profileId }: { clientId: string; pati
             {exporting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
             {anySelected ? `PDF (${selected.size})` : "PDF"}
           </Button>
-          <Button
-            size="sm" variant="outline"
-            className="border-primary-foreground/40 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground"
-            onClick={() => { setEditing({ body: "", visible_to_patient: false, face_map: { pins: [], strokes: [], bg: "realistic" } }); setShowMap(true); }}
-          >
-            <Syringe className="mr-1 h-3.5 w-3.5" />Treatment diagram
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => { setEditing({ body: "", visible_to_patient: false }); setShowMap(false); }}>
-            <Plus className="mr-1 h-3.5 w-3.5" />New note
-          </Button>
-        </div>
+          <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:items-center sm:gap-1.5">
+            <Button
+              size="sm" variant="outline"
+              className="border-primary-foreground/40 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground"
+              onClick={() => { setEditing({ body: "", visible_to_patient: false, face_map: { pins: [], strokes: [], bg: "realistic" } }); setShowMap(true); }}
+            >
+              <Syringe className="mr-1 h-3.5 w-3.5" />Treatment diagram
+            </Button>
+            <Button size="sm" variant="secondary" className="order-first sm:order-none" onClick={() => { setEditing({ body: "", visible_to_patient: false }); setShowMap(false); }}>
+              <Plus className="mr-1 h-3.5 w-3.5" />New note
+            </Button>
+          </div>
+        </>
       }
     >
       {/* Toolbar */}
