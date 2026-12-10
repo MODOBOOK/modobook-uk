@@ -176,3 +176,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 ## System note template switch
 - [x] Save clinic-level system template preference and add the switch
 - [x] Apply preference to shared patient and consultation pickers; 15 tests passed, desktop/mobile checked, off/on exercised with mocked responses (no live setting changed)
+
+## Patient Personal details two-column grid
+- [x] Personal details fields arranged in a responsive two-column grid (single column on phones), all nine fields kept including Preferred contact
+- [x] Desktop (1280px) and phone (390px) verified as the clinic owner; build OK, preview only
