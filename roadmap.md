@@ -195,3 +195,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 ## Patient quick action buttons equal size
 - [x] All buttons in the patient quick actions bar made the same size (160px wide; 44px tall on phones, 32px on desktop); desktop wraps onto extra rows so none are hidden
 - [x] Measured in the browser at 393px and 1280px: all eight buttons equal width and height; build OK; preview only
+
+## Patient Appointments tab cleanup
+- [x] Remove the Activity timeline feed and its Add event button from the Appointments tab; appointments, communications, notes/forms, prescriptions and documents stay in their own cards
+- [x] Browser check at phone width: Activity timeline and Add event gone, appointments card and Communications card intact, all four tabs present; build OK. Preview only, nothing published

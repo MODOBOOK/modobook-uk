@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PatientRecordSections } from "@/components/patient/PatientRecordSections";
-import { PatientTimeline } from "@/components/patient/PatientTimeline";
 export const Route = createFileRoute("/_authenticated/dashboard/patients/$id/timeline")({
   ssr: false,
   head: () => ({ meta: [
@@ -16,5 +15,5 @@ export const Route = createFileRoute("/_authenticated/dashboard/patients/$id/tim
 
 function PatientTab() {
   const { id } = Route.useParams();
-  return <PatientRecordSections id={id} section="history"><section aria-label="Activity timeline" className="space-y-3"><h3 className="text-base font-semibold">Activity timeline</h3><PatientTimeline id={id} /></section></PatientRecordSections>;
+  return <PatientRecordSections id={id} section="history" />;
 }
