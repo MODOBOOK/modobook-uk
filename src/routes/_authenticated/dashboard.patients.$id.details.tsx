@@ -260,15 +260,17 @@ function PatientProfilePage() {
 
       {/* Personal details */}
       <Section title="Personal details" onEdit={() => setEditing("personal")}>
-        <Row label="DOB (Age)" value={client.dob ? `${formatDob(client.dob)}${age(client.dob) != null ? ` (${age(client.dob)})` : ""}` : ""} />
-        <Row label="Gender" value={client.gender} />
-        <Row label="County" value={client.county} />
-        <Row label="Address line 1" value={client.address_line1 || client.address} />
-        <Row label="Address line 2" value={client.address_line2} />
-        <Row label="Postcode" value={client.postcode} />
-        <Row label="Preferred contact" value={client.preferred_contact} />
-        <Row label="Marketing opt-in" value={client.marketing_opt_in ? "✓ Yes" : "No"} />
-        <Row label="How did you hear about us?" value={client.how_heard} />
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+          <Field label="DOB (Age)" value={client.dob ? `${formatDob(client.dob)}${age(client.dob) != null ? ` (${age(client.dob)})` : ""}` : ""} />
+          <Field label="Gender" value={client.gender} />
+          <Field
+            label="Address"
+            className="col-span-2"
+            value={[client.address_line1 || client.address, client.address_line2, client.county, client.postcode].map(s => (s ?? "").trim()).filter(Boolean).join(", ")}
+          />
+          <Field label="Marketing opt-in" value={client.marketing_opt_in ? "✓ Yes" : "No"} />
+          <Field label="How did you hear about us?" value={client.how_heard} />
+        </div>
         <div className="mt-2 flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50/60 p-2 text-xs text-blue-800">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>Address, postcode, DOB, phone and allergies are pulled over automatically when this patient completes a medical form.</span>
@@ -461,6 +463,17 @@ function Row({ label, value }: { label: string; value?: string | null }) {
     <div className="border-b py-2 last:border-0">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="break-words font-medium">{value || <span className="text-muted-foreground">—</span>}</div>
+    </div>
+  );
+}
+
+function Field({ label, value, className }: { label: string; value?: string | null; className?: string }) {
+  const v = (value ?? "").toString().trim();
+  if (!v) return null;
+  return (
+    <div className={className}>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="break-words text-sm font-medium leading-snug">{v}</div>
     </div>
   );
 }
