@@ -203,6 +203,7 @@ import { Route as MSlugTrainingIndexRouteImport } from './routes/m.$slug.trainin
 import { Route as MSlugTrainingCourseIdRouteImport } from './routes/m.$slug.training.$courseId'
 import { Route as AuthenticatedDashboardMarketingCampaignsIdRouteImport } from './routes/_authenticated/dashboard.marketing.campaigns.$id'
 import { Route as AuthenticatedDashboardPatientsIdIndexRouteImport } from './routes/_authenticated/dashboard.patients.$id.index'
+import { Route as AuthenticatedDashboardPatientsIdClinicalRouteImport } from './routes/_authenticated/dashboard.patients.$id.clinical'
 import { Route as AuthenticatedDashboardPatientsIdDetailsRouteImport } from './routes/_authenticated/dashboard.patients.$id.details'
 import { Route as AuthenticatedDashboardPatientsIdInvoicesRouteImport } from './routes/_authenticated/dashboard.patients.$id.invoices'
 import { Route as AuthenticatedDashboardPatientsIdMedicationsRouteImport } from './routes/_authenticated/dashboard.patients.$id.medications'
@@ -1303,6 +1304,12 @@ const AuthenticatedDashboardPatientsIdIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedDashboardPatientsIdRoute,
   } as any)
+const AuthenticatedDashboardPatientsIdClinicalRoute =
+  AuthenticatedDashboardPatientsIdClinicalRouteImport.update({
+    id: '/clinical',
+    path: '/clinical',
+    getParentRoute: () => AuthenticatedDashboardPatientsIdRoute,
+  } as any)
 const AuthenticatedDashboardPatientsIdDetailsRoute =
   AuthenticatedDashboardPatientsIdDetailsRouteImport.update({
     id: '/details',
@@ -1527,6 +1534,7 @@ export interface FileRoutesByFullPath {
   '/m/$slug/book/': typeof MSlugBookIndexRoute
   '/m/$slug/training/': typeof MSlugTrainingIndexRoute
   '/dashboard/marketing/campaigns/$id': typeof AuthenticatedDashboardMarketingCampaignsIdRoute
+  '/dashboard/patients/$id/clinical': typeof AuthenticatedDashboardPatientsIdClinicalRoute
   '/dashboard/patients/$id/details': typeof AuthenticatedDashboardPatientsIdDetailsRoute
   '/dashboard/patients/$id/invoices': typeof AuthenticatedDashboardPatientsIdInvoicesRoute
   '/dashboard/patients/$id/medications': typeof AuthenticatedDashboardPatientsIdMedicationsRoute
@@ -1715,6 +1723,7 @@ export interface FileRoutesByTo {
   '/m/$slug/book': typeof MSlugBookIndexRoute
   '/m/$slug/training': typeof MSlugTrainingIndexRoute
   '/dashboard/marketing/campaigns/$id': typeof AuthenticatedDashboardMarketingCampaignsIdRoute
+  '/dashboard/patients/$id/clinical': typeof AuthenticatedDashboardPatientsIdClinicalRoute
   '/dashboard/patients/$id/details': typeof AuthenticatedDashboardPatientsIdDetailsRoute
   '/dashboard/patients/$id/invoices': typeof AuthenticatedDashboardPatientsIdInvoicesRoute
   '/dashboard/patients/$id/medications': typeof AuthenticatedDashboardPatientsIdMedicationsRoute
@@ -1917,6 +1926,7 @@ export interface FileRoutesById {
   '/m/$slug/book/': typeof MSlugBookIndexRoute
   '/m/$slug/training/': typeof MSlugTrainingIndexRoute
   '/_authenticated/dashboard/marketing/campaigns/$id': typeof AuthenticatedDashboardMarketingCampaignsIdRoute
+  '/_authenticated/dashboard/patients/$id/clinical': typeof AuthenticatedDashboardPatientsIdClinicalRoute
   '/_authenticated/dashboard/patients/$id/details': typeof AuthenticatedDashboardPatientsIdDetailsRoute
   '/_authenticated/dashboard/patients/$id/invoices': typeof AuthenticatedDashboardPatientsIdInvoicesRoute
   '/_authenticated/dashboard/patients/$id/medications': typeof AuthenticatedDashboardPatientsIdMedicationsRoute
@@ -2119,6 +2129,7 @@ export interface FileRouteTypes {
     | '/m/$slug/book/'
     | '/m/$slug/training/'
     | '/dashboard/marketing/campaigns/$id'
+    | '/dashboard/patients/$id/clinical'
     | '/dashboard/patients/$id/details'
     | '/dashboard/patients/$id/invoices'
     | '/dashboard/patients/$id/medications'
@@ -2307,6 +2318,7 @@ export interface FileRouteTypes {
     | '/m/$slug/book'
     | '/m/$slug/training'
     | '/dashboard/marketing/campaigns/$id'
+    | '/dashboard/patients/$id/clinical'
     | '/dashboard/patients/$id/details'
     | '/dashboard/patients/$id/invoices'
     | '/dashboard/patients/$id/medications'
@@ -2508,6 +2520,7 @@ export interface FileRouteTypes {
     | '/m/$slug/book/'
     | '/m/$slug/training/'
     | '/_authenticated/dashboard/marketing/campaigns/$id'
+    | '/_authenticated/dashboard/patients/$id/clinical'
     | '/_authenticated/dashboard/patients/$id/details'
     | '/_authenticated/dashboard/patients/$id/invoices'
     | '/_authenticated/dashboard/patients/$id/medications'
@@ -3931,6 +3944,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardPatientsIdIndexRouteImport
       parentRoute: typeof AuthenticatedDashboardPatientsIdRoute
     }
+    '/_authenticated/dashboard/patients/$id/clinical': {
+      id: '/_authenticated/dashboard/patients/$id/clinical'
+      path: '/clinical'
+      fullPath: '/dashboard/patients/$id/clinical'
+      preLoaderRoute: typeof AuthenticatedDashboardPatientsIdClinicalRouteImport
+      parentRoute: typeof AuthenticatedDashboardPatientsIdRoute
+    }
     '/_authenticated/dashboard/patients/$id/details': {
       id: '/_authenticated/dashboard/patients/$id/details'
       path: '/details'
@@ -4047,6 +4067,7 @@ const AuthenticatedDashboardMarketingRouteWithChildren =
   )
 
 interface AuthenticatedDashboardPatientsIdRouteChildren {
+  AuthenticatedDashboardPatientsIdClinicalRoute: typeof AuthenticatedDashboardPatientsIdClinicalRoute
   AuthenticatedDashboardPatientsIdDetailsRoute: typeof AuthenticatedDashboardPatientsIdDetailsRoute
   AuthenticatedDashboardPatientsIdInvoicesRoute: typeof AuthenticatedDashboardPatientsIdInvoicesRoute
   AuthenticatedDashboardPatientsIdMedicationsRoute: typeof AuthenticatedDashboardPatientsIdMedicationsRoute
@@ -4057,6 +4078,8 @@ interface AuthenticatedDashboardPatientsIdRouteChildren {
 
 const AuthenticatedDashboardPatientsIdRouteChildren: AuthenticatedDashboardPatientsIdRouteChildren =
   {
+    AuthenticatedDashboardPatientsIdClinicalRoute:
+      AuthenticatedDashboardPatientsIdClinicalRoute,
     AuthenticatedDashboardPatientsIdDetailsRoute:
       AuthenticatedDashboardPatientsIdDetailsRoute,
     AuthenticatedDashboardPatientsIdInvoicesRoute:

@@ -181,3 +181,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 - [x] Personal details fields arranged in a responsive two-column grid (single column on phones), all nine fields kept including Preferred contact
 - [x] Desktop (1280px) and phone (390px) verified as the clinic owner; build OK, preview only
 - [x] County moved to sit after Postcode in the Personal details grid; order checked on desktop and phone
+
+## Patient profile four-tab consolidation
+- [x] Group existing sections into Overview, Clinical, Appointments & History and Photos & Docs; preserve old deep links and records
+- [x] Desktop (1280px) and phone (390px) browser checks pass for all four tabs, field order, invoices, new-note cancellation, cancelled appointments, manual-event cancellation, document chooser, medication-editor cancellation and old deep-link redirects; 17 template/upload tests pass; build OK. No records changed, sends, charges or publish performed.

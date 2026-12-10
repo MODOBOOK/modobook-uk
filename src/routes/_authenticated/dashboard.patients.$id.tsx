@@ -5,7 +5,7 @@ import { getClient, upsertClient } from "@/lib/clients.functions";
 import { getMyProfile } from "@/lib/profiles.functions";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  Activity, Camera, Pill, FileText, AlertTriangle, Loader2, Receipt,
+  Activity, Camera, FileText, AlertTriangle, Loader2, ClipboardList,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -19,11 +19,10 @@ export const Route = createFileRoute("/_authenticated/dashboard/patients/$id")({
 });
 
 const TABS: Array<{ to: any; label: string; icon: any; exact?: boolean; matchIndex?: boolean }> = [
-  { to: "/dashboard/patients/$id/details", label: "Full record", icon: FileText, matchIndex: true },
-  { to: "/dashboard/patients/$id/timeline", label: "Timeline", icon: Activity },
-  { to: "/dashboard/patients/$id/photos", label: "Before / After", icon: Camera },
-  { to: "/dashboard/patients/$id/medications", label: "Medications", icon: Pill },
-  { to: "/dashboard/patients/$id/invoices", label: "Invoices", icon: Receipt },
+  { to: "/dashboard/patients/$id/details", label: "Overview", icon: FileText, matchIndex: true },
+  { to: "/dashboard/patients/$id/clinical", label: "Clinical", icon: ClipboardList },
+  { to: "/dashboard/patients/$id/timeline", label: "History", icon: Activity },
+  { to: "/dashboard/patients/$id/photos", label: "Photos & Docs", icon: Camera },
 ];
 
 function initials(name: string) {
@@ -112,8 +111,8 @@ function PatientRecordShell() {
           </div>
         </div>
         {/* Mobile tab strip lives inside the sticky header so it stays put */}
-        <nav className="border-t lg:hidden">
-          <div className="flex gap-1 overflow-x-auto px-2 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav aria-label="Patient sections" className="border-t lg:hidden">
+          <div className="grid grid-cols-4 gap-1 px-1 py-1.5">
             {TABS.map(t => {
               const target = t.to.replace("$id", id);
               const active = path === target || (t.matchIndex && path === `/dashboard/patients/${id}`);
@@ -124,8 +123,9 @@ function PatientRecordShell() {
                   key={t.to}
                   to={t.to}
                   params={{ id }}
+                  aria-current={active ? "page" : undefined}
                   className={
-                    "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition " +
+                    "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[10px] font-medium transition sm:flex-row sm:gap-1.5 sm:text-xs " +
                     (active
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground")
@@ -142,7 +142,7 @@ function PatientRecordShell() {
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* Left rail (desktop only) */}
-        <nav className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+        <nav aria-label="Patient sections" className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="flex flex-col gap-1">
             {TABS.map(t => {
               const target = t.to.replace("$id", id);
@@ -154,6 +154,7 @@ function PatientRecordShell() {
                   key={t.to}
                   to={t.to}
                   params={{ id }}
+                  aria-current={active ? "page" : undefined}
                   className={
                     "flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition " +
                     (active
