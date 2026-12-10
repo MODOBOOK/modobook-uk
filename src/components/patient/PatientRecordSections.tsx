@@ -44,6 +44,7 @@ import { ConsultationDocCard } from "@/components/patient/ConsultationDocCard";
 import { LoyaltyPointsCard } from "@/components/patient/LoyaltyPointsCard";
 import { PatientCreditCard } from "@/components/patient/PatientCreditCard";
 import { PatientTermsCard } from "@/components/patient/PatientTermsCard";
+import { PatientInvoices } from "@/components/patient/PatientInvoices";
 
 
 import { logCommunication, sendPatientEmail } from "@/lib/patient-hub.functions";
@@ -283,7 +284,6 @@ export function PatientRecordSections({ id, section, children }: { id: string; s
 
       {/* Account credit */}
       <PatientCreditCard clientId={id} />
-      <PatientTermsCard clientId={id} />
 
       {/* Loyalty points */}
       <LoyaltyPointsCard clientId={id} />
@@ -371,6 +371,11 @@ export function PatientRecordSections({ id, section, children }: { id: string; s
           <FilesSection clientId={id} profileId={profileId} kind="pdf" title="Document uploads" />
           <PrescriptionsSection clientId={id} client={client} profileId={profileId} />
           <PatientMedications id={id} />
+          <PatientTermsCard clientId={id} />
+          <details className="rounded-xl border bg-card p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Invoices</summary>
+            <div className="mt-4"><PatientInvoices id={id} /></div>
+          </details>
         </div>
       )}
 

@@ -183,5 +183,7 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 - [x] County moved to sit after Postcode in the Personal details grid; order checked on desktop and phone
 
 ## Patient profile four-tab consolidation
+- [x] Move Membership terms agreed and Invoices from Overview to the bottom of Photos & Docs, preserving their contents and actions
+- [x] Desktop (1280px) and phone (390px) checks passed: both sections absent from Overview, saved Tox Plan agreement wording opens, invoice creator/history opens in Photos & Docs; build OK. No records changed or invoices sent.
 - [x] Group existing sections into Overview, Clinical, Appointments & History and Photos & Docs; preserve old deep links and records
 - [x] Desktop (1280px) and phone (390px) browser checks pass for all four tabs, field order, invoices, new-note cancellation, cancelled appointments, manual-event cancellation, document chooser, medication-editor cancellation and old deep-link redirects; 17 template/upload tests pass; build OK. No records changed, sends, charges or publish performed.
