@@ -1115,10 +1115,10 @@ function FilesSection({ clientId, profileId, kind, title }: { clientId: string; 
     <Section title={title} actionsRight={
       <Button size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy}>
         {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : kind === "photo" ? <Camera className="mr-1 h-3.5 w-3.5" /> : <Upload className="mr-1 h-3.5 w-3.5" />}
-        Add
+        {kind === "photo" ? "Add" : "Upload"}
       </Button>
     }>
-      <input ref={inputRef} type="file" aria-label={kind === "photo" ? "Upload patient photos" : "Upload documents"} multiple accept={kind === "photo" ? "image/*" : "application/pdf,image/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.rtf,.odt"} className="hidden" onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(files); }} />
+      <input ref={inputRef} id={kind === "pdf" ? "patient-documents-upload" : undefined} type="file" aria-label={kind === "photo" ? "Upload patient photos" : "Upload documents"} multiple accept={kind === "photo" ? "image/*" : "application/pdf,image/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.rtf,.odt"} className="hidden" onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(files); }} />
       {rows.length === 0 ? (
         <div className="py-3 text-center text-xs text-muted-foreground">No {title.toLowerCase()} yet</div>
       ) : kind === "photo" ? (
@@ -1298,7 +1298,7 @@ function PrescriptionsSection({ clientId, client, profileId }: { clientId: strin
   }
 
   return (
-    <Section title="Prescriptions" actionsRight={<Button size="sm" variant="outline" onClick={openNew}><Plus className="mr-1 h-3.5 w-3.5" />Add</Button>}>
+    <Section title="Prescriptions" actionsRight={<div className="flex shrink-0 gap-2"><Button size="sm" variant="outline" onClick={() => document.getElementById("patient-documents-upload")?.click()}><Upload className="mr-1 h-3.5 w-3.5" />Upload</Button><Button size="sm" variant="outline" onClick={openNew}><Plus className="mr-1 h-3.5 w-3.5" />Add</Button></div>}>
       {rows.length === 0 ? (
         <div className="py-3 text-center text-xs text-muted-foreground">No prescriptions yet.</div>
       ) : rows.map(r => {
