@@ -51,4 +51,4 @@
 - Admin overview uses an exact server-side subscription count after its admin check, filtering active, non-comped Stripe subscriptions. Why: account suspension and row limits must not distort the paid subscription total.
 - Discount-code days_of_week restrictions are checked against the appointment date (falling back to today in London only when no date is known). Why: weekend-only codes must be bookable on weekdays for weekend appointments.
 
-- Clinical note templates are clinic-scoped, managed only in Settings through authenticated owner-only functions, and selected via the shared NoteTemplatePicker with an explicit clinic id; active staff can read templates. Why: reusable wording must stay isolated and patient note-taking must not become template management.
+- Clinical note templates are clinic-scoped, managed on their dedicated Services & forms page through authenticated owner-only functions, and selected via the shared NoteTemplatePicker with an explicit clinic id; active staff can read templates. Why: reusable wording must stay isolated and patient note-taking must not become template management.

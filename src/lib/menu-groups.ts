@@ -109,6 +109,7 @@ export const menuGroups: MenuGroup[] = [
       { label: "Model slots", description: "Discounted dates & times", to: "/dashboard/model-slots", icon: Sparkles, ...T.mocha },
       { label: "Medical forms", description: "Pre-treatment questionnaires", to: "/dashboard/medical-forms", icon: FileText, ...T.cream },
       { label: "Consent forms", description: "Templates sent at booking", to: "/dashboard/consent-forms", icon: FileSignature, ...T.ivory },
+      { label: "Clinical note templates", description: "Pre-saved wording for patient notes & consultations", to: "/dashboard/clinical-note-templates", icon: ClipboardList, ...T.ivory },
       { label: "Pre-treatment info", description: "Advice patients can read before booking", to: "/dashboard/pre-treatment", icon: Info, ...T.mocha },
       { label: "Aftercare templates", description: "Reusable post-treatment messages — auto-sent 2h after", to: "/dashboard/aftercare", icon: FileText, ...T.sand },
       { label: "Attach forms", description: "Allocate medical, consent & aftercare to each treatment — auto-sent on booking", to: "/dashboard/form-allocation", icon: Sparkles, ...T.taupe },

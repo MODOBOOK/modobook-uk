@@ -78,7 +78,7 @@ export function NoteTemplatePicker({
             </DialogDescription>
           </DialogHeader>
 
-          <p className="text-xs text-muted-foreground">Create and edit your saved templates in Settings. Check inserted wording for this patient.</p>
+          <p className="text-xs text-muted-foreground">Create and edit your saved templates in Services &amp; forms → Clinical note templates. Check inserted wording for this patient.</p>
           {saved.isFetching && <p className="text-xs text-muted-foreground">Loading your saved templates…</p>}
           {saved.isError && <div className="text-sm text-destructive">Could not load your saved templates. <Button type="button" variant="outline" size="sm" onClick={() => saved.refetch()}>Retry saved templates</Button></div>}
           <div className="relative">

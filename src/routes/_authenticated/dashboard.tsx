@@ -637,6 +637,7 @@ function mobilePageTitle(pathname: string): string {
     [/^\/dashboard\/patients/, "Patients"],
     [/^\/dashboard\/menu/, "Menu"],
     [/^\/dashboard\/settings/, "Settings"],
+    [/^\/dashboard\/clinical-note-templates/, "Clinical note templates"],
     [/^\/dashboard\/notifications/, "Notifications"],
     [/^\/dashboard\/consultations/, "Consultation"],
     [/^\/dashboard\/treatments/, "Treatments"],

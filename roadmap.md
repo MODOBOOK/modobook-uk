@@ -1,6 +1,7 @@
 ## Custom clinical note templates
+- [x] Move management out of Booking settings into a dedicated Clinical note templates page under Services & forms; browser verified menu navigation, dedicated heading, editor opening/cancellation, desktop sidebar and removal from Booking settings. Build OK; preview only.
 - [x] Store clinic-private saved templates with owner-only management and active-staff read access
-- [x] Settings-only template management and shared insertion in patient/consultation notes
+- [x] Dedicated-page template management and shared insertion in patient/consultation notes
 - [x] Six permission/validation tests pass; browser verified creation/edit/reload, patient-note append and free editing, consultation Plan selection, mobile controls and confirmed deletion. Temporary template removed; no real patient note or consultation changed. Build OK; preview only.
 
 ## Admin active subscription count
