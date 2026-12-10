@@ -55,7 +55,6 @@ import { TreatmentPlansPanel } from "@/components/TreatmentPlansPanel";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { uploadFileBatch } from "@/lib/upload-file-batch";
 import { PatientPhotoCard } from "@/components/patient/PatientPhotoCard";
-import { PatientMedications } from "@/components/patient/PatientMedications";
 
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
@@ -370,7 +369,6 @@ export function PatientRecordSections({ id, section, children }: { id: string; s
           {children}
           <FilesSection clientId={id} profileId={profileId} kind="pdf" title="Document uploads" />
           <PrescriptionsSection clientId={id} client={client} profileId={profileId} />
-          <PatientMedications id={id} />
           <PatientTermsCard clientId={id} />
           <details className="rounded-xl border bg-card p-4">
             <summary className="cursor-pointer text-sm font-semibold">Invoices</summary>
