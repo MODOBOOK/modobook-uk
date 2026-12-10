@@ -73,6 +73,7 @@ import { Route as AuthenticatedDashboardBookingsRouteImport } from './routes/_au
 import { Route as AuthenticatedDashboardBrandingRouteImport } from './routes/_authenticated/dashboard.branding'
 import { Route as AuthenticatedDashboardCategoriesRouteImport } from './routes/_authenticated/dashboard.categories'
 import { Route as AuthenticatedDashboardClinicRouteImport } from './routes/_authenticated/dashboard.clinic'
+import { Route as AuthenticatedDashboardClinicalNoteTemplatesRouteImport } from './routes/_authenticated/dashboard.clinical-note-templates'
 import { Route as AuthenticatedDashboardComingSoonRouteImport } from './routes/_authenticated/dashboard.coming-soon'
 import { Route as AuthenticatedDashboardCommissionReportRouteImport } from './routes/_authenticated/dashboard.commission-report'
 import { Route as AuthenticatedDashboardComplianceRouteImport } from './routes/_authenticated/dashboard.compliance'
@@ -547,6 +548,12 @@ const AuthenticatedDashboardClinicRoute =
   AuthenticatedDashboardClinicRouteImport.update({
     id: '/clinic',
     path: '/clinic',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardClinicalNoteTemplatesRoute =
+  AuthenticatedDashboardClinicalNoteTemplatesRouteImport.update({
+    id: '/clinical-note-templates',
+    path: '/clinical-note-templates',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardComingSoonRoute =
@@ -1389,6 +1396,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/branding': typeof AuthenticatedDashboardBrandingRoute
   '/dashboard/categories': typeof AuthenticatedDashboardCategoriesRoute
   '/dashboard/clinic': typeof AuthenticatedDashboardClinicRoute
+  '/dashboard/clinical-note-templates': typeof AuthenticatedDashboardClinicalNoteTemplatesRoute
   '/dashboard/coming-soon': typeof AuthenticatedDashboardComingSoonRoute
   '/dashboard/commission-report': typeof AuthenticatedDashboardCommissionReportRoute
   '/dashboard/compliance': typeof AuthenticatedDashboardComplianceRoute
@@ -1581,6 +1589,7 @@ export interface FileRoutesByTo {
   '/dashboard/branding': typeof AuthenticatedDashboardBrandingRoute
   '/dashboard/categories': typeof AuthenticatedDashboardCategoriesRoute
   '/dashboard/clinic': typeof AuthenticatedDashboardClinicRoute
+  '/dashboard/clinical-note-templates': typeof AuthenticatedDashboardClinicalNoteTemplatesRoute
   '/dashboard/coming-soon': typeof AuthenticatedDashboardComingSoonRoute
   '/dashboard/commission-report': typeof AuthenticatedDashboardCommissionReportRoute
   '/dashboard/compliance': typeof AuthenticatedDashboardComplianceRoute
@@ -1777,6 +1786,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/branding': typeof AuthenticatedDashboardBrandingRoute
   '/_authenticated/dashboard/categories': typeof AuthenticatedDashboardCategoriesRoute
   '/_authenticated/dashboard/clinic': typeof AuthenticatedDashboardClinicRoute
+  '/_authenticated/dashboard/clinical-note-templates': typeof AuthenticatedDashboardClinicalNoteTemplatesRoute
   '/_authenticated/dashboard/coming-soon': typeof AuthenticatedDashboardComingSoonRoute
   '/_authenticated/dashboard/commission-report': typeof AuthenticatedDashboardCommissionReportRoute
   '/_authenticated/dashboard/compliance': typeof AuthenticatedDashboardComplianceRoute
@@ -1978,6 +1988,7 @@ export interface FileRouteTypes {
     | '/dashboard/branding'
     | '/dashboard/categories'
     | '/dashboard/clinic'
+    | '/dashboard/clinical-note-templates'
     | '/dashboard/coming-soon'
     | '/dashboard/commission-report'
     | '/dashboard/compliance'
@@ -2170,6 +2181,7 @@ export interface FileRouteTypes {
     | '/dashboard/branding'
     | '/dashboard/categories'
     | '/dashboard/clinic'
+    | '/dashboard/clinical-note-templates'
     | '/dashboard/coming-soon'
     | '/dashboard/commission-report'
     | '/dashboard/compliance'
@@ -2365,6 +2377,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/branding'
     | '/_authenticated/dashboard/categories'
     | '/_authenticated/dashboard/clinic'
+    | '/_authenticated/dashboard/clinical-note-templates'
     | '/_authenticated/dashboard/coming-soon'
     | '/_authenticated/dashboard/commission-report'
     | '/_authenticated/dashboard/compliance'
@@ -3006,6 +3019,13 @@ declare module '@tanstack/react-router' {
       path: '/clinic'
       fullPath: '/dashboard/clinic'
       preLoaderRoute: typeof AuthenticatedDashboardClinicRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/clinical-note-templates': {
+      id: '/_authenticated/dashboard/clinical-note-templates'
+      path: '/clinical-note-templates'
+      fullPath: '/dashboard/clinical-note-templates'
+      preLoaderRoute: typeof AuthenticatedDashboardClinicalNoteTemplatesRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
     '/_authenticated/dashboard/coming-soon': {
@@ -4107,6 +4127,7 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardBrandingRoute: typeof AuthenticatedDashboardBrandingRoute
   AuthenticatedDashboardCategoriesRoute: typeof AuthenticatedDashboardCategoriesRoute
   AuthenticatedDashboardClinicRoute: typeof AuthenticatedDashboardClinicRoute
+  AuthenticatedDashboardClinicalNoteTemplatesRoute: typeof AuthenticatedDashboardClinicalNoteTemplatesRoute
   AuthenticatedDashboardComingSoonRoute: typeof AuthenticatedDashboardComingSoonRoute
   AuthenticatedDashboardCommissionReportRoute: typeof AuthenticatedDashboardCommissionReportRoute
   AuthenticatedDashboardComplianceRoute: typeof AuthenticatedDashboardComplianceRoute
@@ -4183,6 +4204,8 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardCategoriesRoute:
       AuthenticatedDashboardCategoriesRoute,
     AuthenticatedDashboardClinicRoute: AuthenticatedDashboardClinicRoute,
+    AuthenticatedDashboardClinicalNoteTemplatesRoute:
+      AuthenticatedDashboardClinicalNoteTemplatesRoute,
     AuthenticatedDashboardComingSoonRoute:
       AuthenticatedDashboardComingSoonRoute,
     AuthenticatedDashboardCommissionReportRoute:
