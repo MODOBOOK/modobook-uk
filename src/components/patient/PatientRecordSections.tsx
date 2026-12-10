@@ -240,7 +240,7 @@ export function PatientRecordSections({ id, section, children }: { id: string; s
         </div>
       </div>
 
-      <h2 className="text-lg font-semibold">{section === "overview" ? "Overview" : section === "clinical" ? "Clinical" : section === "history" ? "Appointments & History" : "Photos & Documents"}</h2>
+      <h2 className="text-lg font-semibold">{section === "overview" ? "Overview" : section === "clinical" ? "Notes & Forms" : section === "history" ? "Appointments & History" : "Photos & Documents"}</h2>
       {section === "overview" && (
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="min-w-0 space-y-4">

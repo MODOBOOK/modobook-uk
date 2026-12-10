@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/patients/$id")({
 
 const TABS: Array<{ to: any; label: string; icon: any; exact?: boolean; matchIndex?: boolean }> = [
   { to: "/dashboard/patients/$id/details", label: "Overview", icon: FileText, matchIndex: true },
-  { to: "/dashboard/patients/$id/clinical", label: "Clinical", icon: ClipboardList },
+  { to: "/dashboard/patients/$id/clinical", label: "Notes & Forms", icon: ClipboardList },
   { to: "/dashboard/patients/$id/timeline", label: "History", icon: Activity },
   { to: "/dashboard/patients/$id/photos", label: "Photos & Docs", icon: Camera },
 ];
