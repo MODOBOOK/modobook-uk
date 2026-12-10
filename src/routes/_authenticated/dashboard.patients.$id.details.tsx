@@ -405,8 +405,8 @@ function PatientProfilePage() {
       {/* Photos */}
       <FilesSection clientId={id} profileId={profileId} kind="photo" title="Photos" />
 
-      {/* Private prescription uploads (PDF or image) */}
-      <FilesSection clientId={id} profileId={profileId} kind="pdf" title="Private prescription uploads" />
+      {/* Document uploads (kind "pdf" kept so earlier prescription uploads still show) */}
+      <FilesSection clientId={id} profileId={profileId} kind="pdf" title="Document uploads" />
 
       {/* Prescriptions (structured records) */}
       <PrescriptionsSection clientId={id} client={client} profileId={profileId} />
@@ -1103,7 +1103,7 @@ function FilesSection({ clientId, profileId, kind, title }: { clientId: string; 
       await add({ data: { client_id: clientId, kind, url: data.signedUrl, filename: file.name } });
       });
       await reload();
-      if (result.uploaded > 0) toast.success(`${result.uploaded} ${kind === "photo" ? (result.uploaded === 1 ? "photo" : "photos") : "file"} uploaded`);
+      if (result.uploaded > 0) toast.success(`${result.uploaded} ${kind === "photo" ? (result.uploaded === 1 ? "photo" : "photos") : (result.uploaded === 1 ? "document" : "documents")} uploaded`);
       for (const { file, error } of result.failures) {
         toast.error(`${file.name}: ${error instanceof Error ? error.message : "Upload failed"}`);
       }
@@ -1118,7 +1118,7 @@ function FilesSection({ clientId, profileId, kind, title }: { clientId: string; 
         Add
       </Button>
     }>
-      <input ref={inputRef} type="file" aria-label={kind === "photo" ? "Upload patient photos" : "Upload private prescription"} multiple={kind === "photo"} accept={kind === "photo" ? "image/*" : "application/pdf,image/*"} className="hidden" onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(files); }} />
+      <input ref={inputRef} type="file" aria-label={kind === "photo" ? "Upload patient photos" : "Upload documents"} multiple accept={kind === "photo" ? "image/*" : "application/pdf,image/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.rtf,.odt"} className="hidden" onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(files); }} />
       {rows.length === 0 ? (
         <div className="py-3 text-center text-xs text-muted-foreground">No {title.toLowerCase()} yet</div>
       ) : kind === "photo" ? (
