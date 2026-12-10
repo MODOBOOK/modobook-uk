@@ -71,10 +71,6 @@ export const Route = createFileRoute("/_authenticated/dashboard/patients/$id/det
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0]?.toUpperCase() ?? "").join("") || "?";
-}
-
 function age(dob?: string | null) {
   if (!dob) return null;
   const d = new Date(dob);
@@ -140,21 +136,6 @@ function PatientProfilePage() {
 
 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [id]);
-
-  const demo = useDemoGuard();
-  async function uploadAvatar(file: File) {
-    if (demo.blocked()) return;
-    if (!profileId) return;
-    const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-    const path = `${profileId}/clients/${id}/avatar-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("clinic-assets").upload(path, file, { upsert: true, contentType: file.type });
-    if (error) { toast.error(error.message); return; }
-    const { data } = await supabase.storage.from("clinic-assets").createSignedUrl(path, TEN_YEARS);
-    if (!data) return;
-    await upsert({ data: { id, full_name: client.full_name, avatar_url: data.signedUrl } });
-    toast.success("Photo updated");
-    reload();
-  }
 
   async function archive() {
     if (!confirm(client.archived ? "Reactivate this patient?" : "Deactivate this patient?")) return;
@@ -271,29 +252,6 @@ function PatientProfilePage() {
           </Button>
         </div>
       </div>
-
-      {/* Header */}
-      <Card>
-        <CardContent className="flex flex-col items-center gap-3 p-4 text-center sm:flex-row sm:items-center sm:p-6 sm:text-left">
-          <div className="shrink-0"><AvatarUpload client={client} onUpload={uploadAvatar} /></div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
-              <h1 className="break-words text-lg font-bold sm:text-2xl">{client.full_name}</h1>
-              {client.has_allergies && (
-                <Badge variant="destructive" className="gap-1 text-[10px]"><AlertTriangle className="h-3 w-3" />Allergy</Badge>
-              )}
-              {client.archived && <Badge variant="secondary" className="text-[10px]">Inactive</Badge>}
-            </div>
-            {client.phone && <div className="break-all text-sm font-semibold">{client.phone}</div>}
-            {client.email && <div className="break-all text-xs text-muted-foreground sm:text-sm">{client.email}</div>}
-            {client.has_allergies && client.allergies && (
-              <div className="mt-2 rounded-md border border-red-200 bg-red-50 p-2 text-left text-xs text-red-700">
-                <strong>Allergies:</strong> {client.allergies}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Two-column layout */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -586,21 +544,6 @@ function AppointmentRow({ appt, onRescheduled }: { appt: any; onRescheduled?: ()
         />
       )}
     </div>
-  );
-}
-
-function AvatarUpload({ client, onUpload }: { client: any; onUpload: (f: File) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  return (
-    <button onClick={() => ref.current?.click()} className="group relative">
-      <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-muted text-xl font-bold text-muted-foreground sm:h-32 sm:w-32 sm:text-2xl">
-        {client.avatar_url ? <img src={client.avatar_url} alt="" className="h-full w-full object-cover" /> : initials(client.full_name)}
-      </div>
-      <div className="absolute inset-x-0 bottom-0 rounded-b-full bg-black/60 py-1 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
-        + PHOTO
-      </div>
-      <input ref={ref} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onUpload(f); e.target.value = ""; }} />
-    </button>
   );
 }
 
