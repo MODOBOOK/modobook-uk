@@ -180,3 +180,4 @@ Goal: MODO runs in an app WebView; dashboard must feel native on phones.
 ## Patient Personal details two-column grid
 - [x] Personal details fields arranged in a responsive two-column grid (single column on phones), all nine fields kept including Preferred contact
 - [x] Desktop (1280px) and phone (390px) verified as the clinic owner; build OK, preview only
+- [x] County moved to sit after Postcode in the Personal details grid; order checked on desktop and phone
