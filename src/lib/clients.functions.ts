@@ -284,8 +284,20 @@ export const deleteClientFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => d)
   .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase.from("client_files").select("id, url").eq("id", data.id).maybeSingle();
+    if (!row) throw new Error("File not found");
     const { error } = await context.supabase.from("client_files").delete().eq("id", data.id);
     if (error) throw error;
+    // Remove the stored file too, so any previously shared link stops working.
+    const m = String(row.url ?? "").match(/\/storage\/v1\/object\/(?:sign|public)\/([^/]+)\/([^?]+)/);
+    if (m) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.storage.from(m[1]!).remove([decodeURIComponent(m[2]!)]);
+      } catch (e) {
+        console.error("[deleteClientFile] storage removal failed", e);
+      }
+    }
     return { ok: true };
   });
 

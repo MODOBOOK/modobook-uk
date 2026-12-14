@@ -29,6 +29,9 @@ export const getDashboardAnalytics = createServerFn({ method: "GET" })
       };
     }
 
+    const { assertPlatformAccess } = await import("./platform-access.server");
+    await assertPlatformAccess(supabase, profileId);
+
     const { data: appointments, error: apptErr } = await supabase
       .from("appointments")
       .select(

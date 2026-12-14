@@ -2,6 +2,13 @@
 // branded shell with the practitioner's logo & colour. Blocks are safe
 // primitives (heading, paragraph, image, button, divider, spacer). No raw
 // HTML input is accepted.
+// Strip scripts, event handlers and other active content from clinic-written HTML.
+export const cleanHtml = (html: string) =>
+  html
+    .replace(/<(script|iframe|object|embed|form|base|meta|link)\b[\s\S]*?(<\/\1\s*>|\/?>)/gi, '')
+    .replace(/<\/(script|iframe|object|embed|form)\s*>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action|formaction|xlink:href)\s*=\s*(["']?)\s*(javascript|vbscript|data):[^"'\s>]*\2/gi, '$1="#"')
 import * as React from 'react'
 import { Head, Html, Preview, Section, Text, Heading, Img, Button, Hr, Link } from '@react-email/components'
 import { ModoShell, styles, brand, brandedButton, EmailFooter } from './_modo-brand'
@@ -108,7 +115,7 @@ function renderBlock(
     case 'html': {
       const html = interpolate(block.html || '', data)
       if (!html.trim()) return null
-      return <div key={idx} dangerouslySetInnerHTML={{ __html: html }} />
+      return <div key={idx} dangerouslySetInnerHTML={{ __html: cleanHtml(html) }} />
     }
     default:
       return null
@@ -154,7 +161,7 @@ export function MarketingBroadcastEmail(data: MarketingBroadcastData) {
         <Head />
         <Preview>{preheader || subject}</Preview>
         <Section style={{ margin: 0, padding: 0, backgroundColor: '#ffffff' }}>
-          <div dangerouslySetInnerHTML={{ __html: inner }} />
+          <div dangerouslySetInnerHTML={{ __html: cleanHtml(inner) }} />
           <EmailFooter siteName={clinicName} unsubscribeUrl={unsubscribeUrl} websiteUrl={websiteUrl} instagramUrl={instagramUrl} />
         </Section>
       </Html>

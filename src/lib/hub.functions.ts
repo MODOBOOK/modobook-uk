@@ -316,10 +316,14 @@ export const listHubData = createServerFn({ method: "GET" })
       // service role — RLS on those tables blocks cross-user reads, but the
       // hub_link between the two users is already accepted so exposing the
       // partner's display name is fine.
+      // Private names are only revealed once the link has been accepted.
+      const acceptedIds = Array.from(new Set((links ?? [])
+        .filter((l) => l.status === "accepted")
+        .map((l) => (l.requester_user_id === userId ? l.recipient_user_id : l.requester_user_id))));
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [{ data: profs }, { data: prescs }] = await Promise.all([
-        supabaseAdmin.from("profiles").select("user_id, clinic_name, full_name").in("user_id", otherIds),
-        supabaseAdmin.from("prescriber_profiles").select("user_id, full_name").in("user_id", otherIds),
+        supabaseAdmin.from("profiles").select("user_id, clinic_name, full_name").in("user_id", acceptedIds),
+        supabaseAdmin.from("prescriber_profiles").select("user_id, full_name").in("user_id", acceptedIds),
       ]);
       for (const p of profs ?? []) {
         const nm = (p.clinic_name?.trim() || p.full_name?.trim()) ?? "";

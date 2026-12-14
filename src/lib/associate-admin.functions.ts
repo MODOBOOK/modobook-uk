@@ -179,6 +179,9 @@ export const saveAssociateDocument = createServerFn({ method: "POST" })
       created_by: context.userId,
     };
     if (data.file_path) {
+      if (!data.file_path.startsWith(`${prof.id}/${link.id}/`) || data.file_path.includes("..")) {
+        throw new Error("Invalid file");
+      }
       payload['file_path'] = data.file_path;
       payload['file_name'] = data.file_name ?? null;
     }
@@ -235,12 +238,17 @@ export const getAssociateDocumentUrl = createServerFn({ method: "POST" })
     const admin: any = supabaseAdmin;
     const { data: row } = await admin
       .from("associate_documents")
-      .select("file_path, clinic_profile_id, associate_profile_id")
+      .select("file_path, clinic_profile_id, associate_profile_id, link_id")
       .eq("id", data.docId)
       .maybeSingle();
     if (!row?.file_path) throw new Error("No file attached");
     if (row.clinic_profile_id !== prof.id && row.associate_profile_id !== prof.id) throw new Error("Not permitted");
-    if (row.clinic_profile_id === prof.id) assertCanHostAssociates(prof);
+    if (!row.file_path.startsWith(`${row.clinic_profile_id}/${row.link_id}/`)) throw new Error("Not permitted");
+    if (row.clinic_profile_id === prof.id) {
+      assertCanHostAssociates(prof);
+      const { data: link } = await admin.from("clinic_associates").select("status").eq("id", row.link_id).maybeSingle();
+      if (!link || link.status === "revoked") throw new Error("This associate is no longer linked");
+    }
     const { data: signed, error } = await admin.storage.from(BUCKET).createSignedUrl(row.file_path, 300);
     if (error) throw new Error(error.message);
     return { url: signed?.signedUrl as string };

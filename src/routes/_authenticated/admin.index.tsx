@@ -1230,7 +1230,10 @@ function WaitlistCard() {
     if (!rows || rows.length === 0) return;
     const header = ["Name", "Email", "Role", "Clinic", "Consent given at", "Signed up"];
     const escape = (v: string | null | undefined) => {
-      const s = (v ?? "").replace(/"/g, '""');
+      let s = v ?? "";
+      // Neutralise spreadsheet formulas from visitor-entered values.
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      s = s.replace(/"/g, '""');
       return `"${s}"`;
     };
     const lines = [header.join(",")].concat(

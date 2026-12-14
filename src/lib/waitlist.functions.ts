@@ -73,23 +73,6 @@ export const joinWaitlist = createServerFn({ method: 'POST' })
 // --- Waitlist-gated account creation -------------------------------------
 // Only emails present on the practitioner waitlist may create a MODO account.
 
-const eligibilitySchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(255),
-})
-
-export const checkWaitlistEligibility = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => eligibilitySchema.parse(input))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    const { data: row } = await supabaseAdmin
-      .from('practitioner_waitlist')
-      .select('id')
-      .eq('email', data.email)
-      .maybeSingle()
-    // Never reveal waitlist names/clinics to anonymous callers.
-    return { eligible: !!row }
-  })
-
 const signUpSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255),
   password: z.string().min(8).max(128),
@@ -118,7 +101,7 @@ export const signUpFromWaitlist = createServerFn({ method: 'POST' })
       .is('accepted_at', null)
       .maybeSingle()
     if (pendingAdmin) {
-      return { ok: false as const, code: 'failed' as const, error: 'Please use the invitation link sent to your email to set up this account.' }
+      return { ok: false as const, code: 'failed' as const, error: 'Could not create your account' }
     }
 
     const { error } = await supabaseAdmin.auth.admin.createUser({

@@ -566,7 +566,8 @@ export const sendTestEmail = createServerFn({ method: 'POST' })
     const c = await assertOwnCampaign(context.supabase, (await getOwnerProfileId(context.supabase, context.userId)), data.id)
     // Default the preview recipient to the practitioner's own email.
     const claimsEmail = (context.claims as any)?.email as string | undefined
-    const recipient = (data.to && data.to.trim()) || claimsEmail
+    // Test emails only ever go to the signed-in account's own address.
+    const recipient = claimsEmail
     if (!recipient) throw new Error('No email address available for preview')
     if (!c.subject || !Array.isArray(c.body_json) || c.body_json.length === 0) {
       throw new Error('Add a subject and some content before previewing')

@@ -56,6 +56,8 @@ export const listUpcomingAppointments = createServerFn({ method: "GET" })
     const sb = context.supabase;
     const profileId = await getProfileId(sb, context.userId);
     if (!profileId) return [];
+    const { assertPlatformAccess } = await import("./platform-access.server");
+    await assertPlatformAccess(sb, profileId);
 
     const today = new Date();
     const from = today.toISOString().slice(0, 10);

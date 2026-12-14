@@ -310,10 +310,13 @@ export const setReviewApproval = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { reviewId: string; approved: boolean }) => input)
   .handler(async ({ data, context }) => {
+    const profileId = await __activeProfileId(context.supabase, context.userId);
+    if (!profileId) throw new Error("Profile not found");
     const { error } = await context.supabase
       .from("patient_reviews")
       .update({ approved: data.approved })
-      .eq("id", data.reviewId);
+      .eq("id", data.reviewId)
+      .eq("profile_id", profileId);
     if (error) throw error;
     return { ok: true };
   });

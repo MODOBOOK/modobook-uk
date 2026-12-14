@@ -133,9 +133,34 @@ export const listCommunications = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false })
           .limit(300);
 
+        // email_send_log has no clinic column: only keep messages whose id
+        // references this clinic's own records, so other clinics' emails to
+        // the same address never appear.
+        const admin: any = supabaseAdmin;
+        const { data: appts } = await admin
+          .from("appointments").select("id").eq("profile_id", pid).ilike("patient_email", client.email).limit(1000);
+        const apptIds = (appts ?? []).map((a: any) => a.id as string);
+        const { data: prof } = await admin.from("profiles").select("user_id").eq("id", pid).maybeSingle();
+        const ownerIds = [pid, prof?.user_id].filter(Boolean);
+        const [{ data: cons }, { data: forms }, { data: autos }, { data: camps }] = await Promise.all([
+          apptIds.length ? admin.from("appointment_consents").select("id").in("appointment_id", apptIds) : Promise.resolve({ data: [] }),
+          apptIds.length ? admin.from("appointment_medical_forms").select("id").in("appointment_id", apptIds) : Promise.resolve({ data: [] }),
+          admin.from("marketing_automations").select("id").in("practitioner_id", ownerIds),
+          admin.from("marketing_campaigns").select("id").in("practitioner_id", ownerIds),
+        ]);
+        const tokens = new Set<string>([pid, data.clientId, ...apptIds]);
+        if (prof?.user_id) tokens.add(prof.user_id);
+        for (const r of [...(cons ?? []), ...(forms ?? []), ...(autos ?? []), ...(camps ?? [])]) tokens.add((r as any).id);
+        const ownsMessage = (mid: string | null) => {
+          if (!mid) return false;
+          const ids = mid.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
+          return ids.some((id) => tokens.has(id.toLowerCase()));
+        };
+
         // Deduplicate by message_id keeping the latest row
         const seen = new Set<string>();
         system = (logs ?? [])
+          .filter((l: any) => ownsMessage(l.message_id))
           .filter((l: any) => {
             const key = l.message_id ?? l.id;
             if (seen.has(key)) return false;

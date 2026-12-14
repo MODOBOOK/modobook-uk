@@ -224,7 +224,13 @@ export const saveRentalHours = createServerFn({ method: "POST" })
     await sb.from("rental_hours").delete().eq("room_id", data.room_id).eq("profile_id", context.userId);
     if (data.hours.length) {
       const { error } = await sb.from("rental_hours").insert(
-        data.hours.map((h) => ({ ...h, room_id: data.room_id, profile_id: context.userId })),
+        data.hours.map((h) => ({
+          weekday: Number(h.weekday),
+          start_time: String(h.start_time),
+          end_time: String(h.end_time),
+          room_id: data.room_id,
+          profile_id: context.userId,
+        })),
       );
       if (error) throw error;
     }
@@ -1024,10 +1030,8 @@ export const confirmRentalPayment = createServerFn({ method: "POST" })
     const { data: booking } = await sb
       .from("rental_bookings").select("*").eq("id", data.booking_id).maybeSingle();
     if (!booking) return { paid: false };
-    if (booking.payment_status === "paid") {
-      await sendRentalInvoiceForBooking(booking.id);
-      return { paid: true };
-    }
+    // Already settled: report it, but never trigger emails from this public call.
+    if (booking.payment_status === "paid") return { paid: true };
     if (!booking.stripe_session_id) return { paid: false };
 
     const { data: prof } = await sb

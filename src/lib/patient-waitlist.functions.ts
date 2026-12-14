@@ -74,12 +74,8 @@ export const joinPatientWaitlist = createServerFn({ method: "POST" })
           phone: data.phone?.trim() || null,
           notes: "Added via the booking-page waitlist",
         });
-      } else if (!existing.phone && data.phone?.trim()) {
-        await supabaseAdmin
-          .from("clinic_clients")
-          .update({ phone: data.phone.trim() })
-          .eq("id", existing.id);
       }
+      // Existing patient records are never changed by this public form.
       await supabaseAdmin.rpc("create_notification", {
         p_profile_id: profileId,
         p_type: "waitlist",

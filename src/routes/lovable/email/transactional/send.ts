@@ -94,6 +94,20 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
           )
         }
 
+        // The browser may only send the prescriber invoice email, and only from a
+        // prescriber (or platform admin) account. Everything else is sent server-side.
+        if (templateName !== 'prescriber-invoice') {
+          return Response.json({ error: 'Template not allowed' }, { status: 403 })
+        }
+        const { data: roles } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .in('role', ['prescriber', 'admin'])
+        if (!roles?.length) {
+          return Response.json({ error: 'Forbidden' }, { status: 403 })
+        }
+
         // 1. Look up template from registry (early — needed to resolve recipient)
         const template = TEMPLATES[templateName]
 
