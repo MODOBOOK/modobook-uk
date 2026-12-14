@@ -352,7 +352,6 @@ export function ClientFormsList({
   const [sendOpen, setSendOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [bump, setBump] = useState(0);
-  const [consentSendKey, setConsentSendKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -407,11 +406,6 @@ export function ClientFormsList({
           <Button size="sm" variant="outline" onClick={() => setSendOpen(true)}>
             <Send className="mr-1.5 h-3.5 w-3.5" />Add medical form
           </Button>
-          {includeConsents && (
-            <Button size="sm" variant="outline" onClick={() => setConsentSendKey((x) => x + 1)}>
-              <Send className="mr-1.5 h-3.5 w-3.5" />Add consent form
-            </Button>
-          )}
         </div>
       </div>
 
@@ -491,7 +485,7 @@ export function ClientFormsList({
           <ClientConsentsList
             client={{ id: client.id, full_name: client.full_name, email: client.email, phone: client.phone }}
             refreshKey={refreshKey}
-            openSendKey={openConsentSendKey + consentSendKey}
+            openSendKey={openConsentSendKey}
             onSent={() => setBump((x) => x + 1)}
           />
         </div>
