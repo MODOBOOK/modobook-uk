@@ -12,7 +12,6 @@ import {
   ClipboardList,
   MapPin,
   Pill,
-  Sparkles,
   User,
   Wallet,
 } from "lucide-react";
@@ -20,13 +19,22 @@ import { toast } from "sonner";
 
 import {
   listUpcomingAppointments,
-  generateAppointmentBrief,
   type UpcomingAppointment,
 } from "@/lib/upcoming.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard/upcoming")({
   ssr: false,
   component: UpcomingPage,
+  head: () => ({
+    meta: [
+      { title: "Upcoming appointments | MODO" },
+      { name: "description", content: "View upcoming appointments and patient preparation status in MODO." },
+      { property: "og:title", content: "Upcoming appointments | MODO" },
+      { property: "og:description", content: "View upcoming appointments and patient preparation status in MODO." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
 });
 
 const RANGES = [
@@ -240,28 +248,12 @@ function SummaryTile({ label, value, tone }: { label: string; value: string; ton
 }
 
 function AppointmentCard({ appt, showPractitioner }: { appt: UpcomingAppointment; showPractitioner?: boolean }) {
-  const runBrief = useServerFn(generateAppointmentBrief);
-  const [brief, setBrief] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
   const medsOutstanding = appt.forms.medical_total - appt.forms.medical_done;
   const consentOutstanding = appt.forms.consent_total - appt.forms.consent_done;
   const allDone =
     appt.forms.medical_total + appt.forms.consent_total > 0 && medsOutstanding === 0 && consentOutstanding === 0;
   const paid = appt.amount_paid_cents ?? 0;
   const totalPence = Math.round(Number(appt.total_amount ?? 0) * 100);
-
-  async function generate() {
-    setBusy(true);
-    try {
-      const r = await runBrief({ data: { appointment: appt } });
-      setBrief(r.brief);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not generate brief");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <Card className="overflow-hidden border-border/60">
@@ -339,20 +331,7 @@ function AppointmentCard({ appt, showPractitioner }: { appt: UpcomingAppointment
           </p>
         )}
 
-        {brief && (
-          <div className="rounded-xl border border-accent/40 bg-accent/10 p-3">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              <Sparkles className="h-3 w-3" /> AI brief
-            </p>
-            <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{brief}</p>
-          </div>
-        )}
-
         <div className="flex flex-wrap gap-2 pt-1">
-          <Button size="sm" variant="secondary" className="rounded-full" onClick={generate} disabled={busy}>
-            <Sparkles className="mr-1.5 h-4 w-4" />
-            {busy ? "Thinking…" : brief ? "Regenerate brief" : "Brief me"}
-          </Button>
           {appt.client_id ? (
             <Button size="sm" variant="ghost" className="rounded-full" asChild>
               <Link to="/dashboard/patients/$id" params={{ id: appt.client_id }}>
