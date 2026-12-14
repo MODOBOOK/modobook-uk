@@ -30,6 +30,7 @@ import { Plus, Pencil, Pause, Play, XCircle, Crown, Wallet, Users, Mail, Search,
 import { membershipScheduleText } from "@/lib/membership-schedule";
 import { toast } from "sonner";
 import { membershipsEnabled } from "@/lib/feature-flags";
+import { MemberPaymentHistory } from "@/components/memberships/MemberPaymentHistory";
 
 export const Route = createFileRoute("/_authenticated/dashboard/memberships")({
   head: () => ({
@@ -559,7 +560,8 @@ function MembershipsPage() {
           )}
           {members.map((m) => (
             <Card key={m.id}>
-              <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+              <CardContent className="py-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{m.patient_name || m.patient_email || "Patient"}</span>
@@ -596,6 +598,8 @@ function MembershipsPage() {
                     </Button>
                   )}
                 </div>
+              </div>
+                <div className="mt-3"><MemberPaymentHistory membershipId={m.id} /></div>
               </CardContent>
             </Card>
           ))}

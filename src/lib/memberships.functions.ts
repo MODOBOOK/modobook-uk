@@ -879,3 +879,54 @@ export const listPatientTermsAcceptances = createServerFn({ method: "GET" })
       (r) => r.client_id === data.clientId || (email && String(r.patient_email ?? "").toLowerCase() === email),
     );
   });
+
+// ============= Practitioner: member payment history =============
+
+export const listMembershipPayments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ membershipId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, context.userId);
+    if (!profile || !membershipsEnabled(profile.slug)) return { payments: [], error: null as string | null };
+    const { data: m } = await context.supabase
+      .from("patient_memberships")
+      .select("id, stripe_subscription_id")
+      .eq("id", data.membershipId)
+      .eq("profile_id", profile.id)
+      .maybeSingle();
+    const membership = m as { id: string; stripe_subscription_id: string | null } | null;
+    if (!membership) throw new Error("Membership not found");
+    if (!membership.stripe_subscription_id || !profile.stripe_connect_account_id) {
+      return { payments: [], error: null as string | null };
+    }
+    try {
+      const { getStripe } = await import("./stripe.server");
+      const stripe = getStripe();
+      const res = await stripe.invoices.list(
+        { subscription: membership.stripe_subscription_id, limit: 100 },
+        { stripeAccount: profile.stripe_connect_account_id },
+      );
+      const payments = res.data
+        .filter((inv) => inv.status !== "draft")
+        .map((inv) => {
+          const failed =
+            inv.status === "uncollectible" ||
+            (inv.status === "open" && (inv.attempt_count ?? 0) > 0);
+          const outcome: "successful" | "failed" | "pending" | "void" =
+            inv.status === "paid" ? "successful" : inv.status === "void" ? "void" : failed ? "failed" : "pending";
+          const paidAt = (inv as any).status_transitions?.paid_at as number | null | undefined;
+          return {
+            id: inv.id ?? "",
+            date: new Date(((outcome === "successful" && paidAt) || inv.created) * 1000).toISOString(),
+            amountCents: outcome === "successful" ? inv.amount_paid : inv.amount_due,
+            outcome,
+            receiptUrl: inv.hosted_invoice_url ?? null,
+          };
+        })
+        .sort((a, b) => b.date.localeCompare(a.date));
+      return { payments, error: null as string | null };
+    } catch (e) {
+      console.error("[membership payments] list failed", data.membershipId, e);
+      return { payments: [], error: "Couldn't load payments right now." };
+    }
+  });
