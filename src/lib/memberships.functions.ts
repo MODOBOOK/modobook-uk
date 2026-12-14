@@ -930,3 +930,31 @@ export const listMembershipPayments = createServerFn({ method: "GET" })
       return { payments: [], error: "Couldn't load payments right now." };
     }
   });
+
+// ============= Practitioner: member credit balance & deductions =============
+
+export const listMemberCreditLedger = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ patientUserId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, context.userId);
+    if (!profile || !membershipsEnabled(profile.slug)) return { balanceCents: 0, entries: [] };
+    const { data: link } = await context.supabase
+      .from("patient_memberships")
+      .select("id")
+      .eq("profile_id", profile.id)
+      .eq("patient_user_id", data.patientUserId)
+      .limit(1);
+    if (!(link ?? []).length) throw new Error("Membership not found");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("patient_credit_ledger")
+      .select("id, delta_pennies, reason, note, created_at")
+      .eq("clinic_profile_id", profile.id)
+      .eq("patient_user_id", data.patientUserId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    const entries = ((rows ?? []) as Array<{ id: string; delta_pennies: number; reason: string | null; note: string | null; created_at: string }>);
+    const balanceCents = entries.reduce((s, r) => s + Number(r.delta_pennies ?? 0), 0);
+    return { balanceCents, entries };
+  });

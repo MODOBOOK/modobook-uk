@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { listMembershipPayments } from "@/lib/memberships.functions";
+import { listMembershipPayments, listMemberCreditLedger } from "@/lib/memberships.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -15,7 +15,14 @@ const LABEL = {
   void: { text: "Cancelled", cls: "bg-muted text-muted-foreground hover:bg-muted" },
 } as const;
 
-export function MemberPaymentHistory({ membershipId }: { membershipId: string }) {
+const REASON: Record<string, string> = {
+  membership_credit: "Monthly top-up",
+  membership_spend: "Used on booking",
+  membership_adjustment: "Clinic adjustment",
+  clinic_adjustment: "Clinic adjustment",
+};
+
+export function MemberPaymentHistory({ membershipId, patientUserId }: { membershipId: string; patientUserId: string }) {
   const [open, setOpen] = useState(false);
   const fn = useServerFn(listMembershipPayments);
   const q = useQuery({
@@ -23,9 +30,17 @@ export function MemberPaymentHistory({ membershipId }: { membershipId: string })
     queryFn: () => fn({ data: { membershipId } }),
     enabled: open,
   });
+  const creditFn = useServerFn(listMemberCreditLedger);
+  const c = useQuery({
+    queryKey: ["membership-credit", patientUserId],
+    queryFn: () => creditFn({ data: { patientUserId } }),
+  });
 
   return (
     <div className="w-full border-t pt-3">
+      <div className="mb-1 text-sm">
+        Balance: <span className="font-semibold">{c.data ? gbp(c.data.balanceCents) : "…"}</span>
+      </div>
       <Button variant="ghost" size="sm" className="-ml-2" onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronUp className="mr-1 h-3.5 w-3.5" /> : <ChevronDown className="mr-1 h-3.5 w-3.5" />}
         {open ? "Hide payments" : "View payments"}
@@ -50,6 +65,19 @@ export function MemberPaymentHistory({ membershipId }: { membershipId: string })
               </span>
               <span className="shrink-0 font-medium">{gbp(p.amountCents)}</span>
               <Badge className={`shrink-0 ${LABEL[p.outcome].cls}`}>{LABEL[p.outcome].text}</Badge>
+            </div>
+          ))}
+          <div className="pt-3 text-xs font-semibold text-muted-foreground">Credit history</div>
+          {c.data && c.data.entries.length === 0 && <p className="text-xs text-muted-foreground">No credit movements yet.</p>}
+          {c.data?.entries.map((e) => (
+            <div key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate">
+                {new Date(e.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                {" · "}{(e.reason && REASON[e.reason]) || e.note || "Credit"}
+              </span>
+              <span className={`shrink-0 font-medium ${e.delta_pennies < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                {e.delta_pennies < 0 ? "−" : "+"}{gbp(Math.abs(e.delta_pennies))}
+              </span>
             </div>
           ))}
         </div>

@@ -599,7 +599,7 @@ function MembershipsPage() {
                   )}
                 </div>
               </div>
-                <div className="mt-3"><MemberPaymentHistory membershipId={m.id} /></div>
+                <div className="mt-3"><MemberPaymentHistory membershipId={m.id} patientUserId={m.patient_user_id} /></div>
               </CardContent>
             </Card>
           ))}
