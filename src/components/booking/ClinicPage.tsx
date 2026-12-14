@@ -1416,13 +1416,15 @@ export function ClinicPage({ data, view, slug }: { data: ClinicPageData; view: C
     );
   })();
 
-  if (paymentAccess.data !== true) {
+  // Only a confirmed lock hides the page; loading or a failed check still shows it
+  // (booking itself is re-checked on the server).
+  if (paymentAccess.data === false) {
     return (
       <main className="min-h-screen bg-background px-4 py-16 text-foreground">
         <div className="mx-auto max-w-lg text-center">
           <h1 className="mb-4 text-2xl font-semibold">{profile.clinic_name}</h1>
           <p className="text-muted-foreground" role="status">
-            {paymentAccess.isPending ? "Loading…" : "Online booking is temporarily unavailable. Please contact the clinic directly."}
+            Online booking is temporarily unavailable. Please contact the clinic directly.
           </p>
         </div>
       </main>

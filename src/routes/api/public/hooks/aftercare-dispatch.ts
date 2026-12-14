@@ -63,7 +63,6 @@ export const Route = createFileRoute("/api/public/hooks/aftercare-dispatch")({
               .maybeSingle();
             const a = appt as any;
             if (!a || a.status === "cancelled" || a.status === "no_show") { await mark("cancelled"); skipped++; continue; }
-            if (a.aftercare_sent_at) { await mark("sent", { sent_at: a.aftercare_sent_at }); skipped++; continue; }
             const email = row.recipient_email || a.patient_email;
             if (!email || !row.body_html) { await mark("skipped"); skipped++; continue; }
 
@@ -73,7 +72,7 @@ export const Route = createFileRoute("/api/public/hooks/aftercare-dispatch")({
             await tryEnqueueAppEmail({
               templateName: "patient-message",
               recipientEmail: email,
-              messageId: `aftercare-${a.id}`,
+              messageId: `aftercare-${row.id}`,
               templateData: {
                 profileId,
                 patientName: a.patient_name,
