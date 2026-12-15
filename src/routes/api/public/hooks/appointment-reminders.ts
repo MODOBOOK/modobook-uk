@@ -4,6 +4,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { tryEnqueueAppEmail, formatBookingDateTime, getPractitionerBranding } from '@/lib/email/send.server'
 import { describeCancellationRules } from '@/lib/policy'
+import { groupVisits, visitEndTime } from '@/lib/visit-grouping'
 
 export const Route = createFileRoute('/api/public/hooks/appointment-reminders')({
   server: {
@@ -51,8 +52,24 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
               continue
             }
 
-            for (const raw of appts ?? []) {
-              const a = raw as any
+            // Back-to-back treatments for one patient are one visit: a single
+            // reminder goes out, timed on and quoting the first start time.
+            for (const visit of groupVisits((appts ?? []) as any[])) {
+              const a = visit[0] as any
+              const markSent = () =>
+                supabaseAdmin
+                  .from('appointment_reminders_sent')
+                  .upsert(
+                    visit.map((v: any) => ({ appointment_id: v.id, rule_id: rule.id })),
+                    { onConflict: 'appointment_id,rule_id', ignoreDuplicates: true },
+                  )
+                  .then(() => {}, () => {})
+              const treatmentNames = Array.from(
+                new Set(visit.map((v: any) => v.treatments?.name?.trim()).filter(Boolean)),
+              ).join(', ')
+              const practitionerNames = Array.from(
+                new Set(visit.map((v: any) => v.practitioners?.name?.trim()).filter(Boolean)),
+              ).join(', ')
               // Precise time check
               const hm0 = String(a.start_time ?? '').slice(0, 5)
               const asUtc0 = new Date(`${a.scheduled_date}T${hm0}:00Z`).getTime()
@@ -84,21 +101,19 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
               const loc = a.locations
               const location = loc ? [loc.name, loc.address_line1, loc.city, loc.postcode].filter(Boolean).join(', ') : ''
               const directionsUrl = location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}` : undefined
-              const durationMinutes = Math.max(0, clockMinutes(a.end_time) - clockMinutes(a.start_time))
+              const visitEnd = visitEndTime(visit) || a.end_time
+              const durationMinutes = Math.max(0, clockMinutes(visitEnd) - clockMinutes(a.start_time))
               const duration = durationMinutes >= 60 && durationMinutes % 60 === 0
                 ? `${durationMinutes / 60} ${durationMinutes === 60 ? 'hour' : 'hours'}`
                 : `${durationMinutes} minutes`
               const cancellationPolicy = describeCancellationRules(Array.isArray(a.profiles?.cancellation_rules) ? a.profiles.cancellation_rules : []).join('. ') || undefined
-              const calendarLinks = buildReminderCalendarLinks({ date: a.scheduled_date, startTime: a.start_time, endTime: a.end_time, title: `${a.treatments?.name ?? 'Appointment'} at ${a.profiles?.clinic_name ?? branding.clinicName}`, location, manageUrl })
+              const calendarLinks = buildReminderCalendarLinks({ date: a.scheduled_date, startTime: a.start_time, endTime: visitEnd, title: `${treatmentNames || 'Appointment'} at ${a.profiles?.clinic_name ?? branding.clinicName}`, location, manageUrl })
 
               // Texts are handled separately below, on the clinic's own SMS timings.
 
 
               if (!a.patient_email) {
-                await supabaseAdmin
-                  .from('appointment_reminders_sent')
-                  .insert({ appointment_id: a.id, rule_id: rule.id })
-                  .then(() => {}, () => {})
+                await markSent()
                 continue
               }
 
@@ -110,12 +125,12 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
                   profileId: a.profile_id,
                   patientName: (a.patient_name ?? '').split(' ')[0] || 'there',
                   clinicName: a.profiles?.clinic_name ?? branding.clinicName,
-                  treatmentName: a.treatments?.name ?? 'your treatment',
-                  practitionerName: a.practitioners?.name,
+                  treatmentName: treatmentNames || 'your treatment',
+                  practitionerName: practitionerNames || undefined,
                   locationName: loc?.name ?? loc?.city ?? undefined,
                   locationAddress: loc ? [loc.address_line1, loc.city, loc.postcode].filter(Boolean).join(', ') : undefined,
                   duration,
-                  preparationNotes: a.treatments?.timing_notes?.trim() || undefined,
+                  preparationNotes: Array.from(new Set(visit.map((v: any) => v.treatments?.timing_notes?.trim()).filter(Boolean))).join('\n') || undefined,
                   cancellationPolicy,
                   directionsUrl,
                   calendarGoogleUrl: calendarLinks.google,
@@ -136,10 +151,7 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
               })
 
               if (res.ok || res.skipped) {
-                await supabaseAdmin
-                  .from('appointment_reminders_sent')
-                  .insert({ appointment_id: a.id, rule_id: rule.id })
-                  .then(() => {}, () => {})
+                await markSent()
                 if (res.ok) enqueued++
               }
             }
@@ -161,20 +173,27 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
               .eq('whatsapp_reminders_enabled', true)
 
             const apptSelect =
-              'id, patient_name, patient_phone, scheduled_date, start_time, created_at, manage_token, profile_id, status, treatments(name), practitioners(name), locations(name, address_line1, city, postcode), profiles(clinic_name, slug)'
+              'id, patient_name, patient_email, patient_phone, scheduled_date, start_time, end_time, created_at, manage_token, profile_id, status, treatments(name), practitioners(name), locations(name, address_line1, city, postcode), profiles(clinic_name, slug)'
 
-            const ctxFor = (a: any, hoursBefore?: number) => {
+            // One text per visit: the first appointment supplies the time, and
+            // every treatment in the visit is named.
+            const ctxFor = (visit: any[], hoursBefore?: number) => {
+              const a = visit[0]
               const loc = a.locations
               return {
                 patientName: a.patient_name,
                 clinicName: a.profiles?.clinic_name,
-                treatmentName: a.treatments?.name,
+                treatmentName:
+                  Array.from(new Set(visit.map((v) => v.treatments?.name?.trim()).filter(Boolean))).join(', ') ||
+                  undefined,
                 dateTime: formatBookingDateTime(a.scheduled_date, a.start_time),
                 locationName: loc?.name ?? loc?.city ?? undefined,
                 locationAddress: loc
                   ? [loc.address_line1, loc.city, loc.postcode].filter(Boolean).join(', ')
                   : undefined,
-                practitionerName: a.practitioners?.name ?? undefined,
+                practitionerName:
+                  Array.from(new Set(visit.map((v) => v.practitioners?.name?.trim()).filter(Boolean))).join(', ') ||
+                  undefined,
                 manageUrl:
                   a.manage_token && a.profiles?.slug
                     ? `${origin}/m/${a.profiles.slug}/manage/${a.manage_token}`
@@ -199,15 +218,15 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
                   .eq('status', 'confirmed')
                   .gte('created_at', new Date(targetMs - 6 * 60_000).toISOString())
                   .lte('created_at', new Date(targetMs + 6 * 60_000).toISOString())
-                for (const raw of fresh ?? []) {
-                  const a = raw as any
+                for (const visit of groupVisits((fresh ?? []) as any[])) {
+                  const a = visit[0] as any
                   const r = await sendWhatsApp({
                     profileId: a.profile_id,
                     appointmentId: a.id,
                     kind: 'booking-confirmation',
                     toPhone: a.patient_phone,
                     messageKey: `wa-confirm-${a.id}`,
-                    ...smsMessage('booking-confirmation', ctxFor(a)),
+                    ...smsMessage('booking-confirmation', ctxFor(visit)),
                   })
                   if (r.ok && !r.skipped) texted++
                 }
@@ -225,8 +244,8 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
                   .eq('status', 'confirmed')
                   .gte('scheduled_date', new Date(winStart).toISOString().slice(0, 10))
                   .lte('scheduled_date', new Date(winEnd).toISOString().slice(0, 10))
-                for (const raw of appts ?? []) {
-                  const a = raw as any
+                for (const visit of groupVisits((appts ?? []) as any[])) {
+                  const a = visit[0] as any
                   // start_time is "HH:MM:SS" (or "HH:MM") in UK local time.
                   const hm = String(a.start_time ?? '').slice(0, 5)
                   const asUtc = new Date(`${a.scheduled_date}T${hm}:00Z`).getTime()
@@ -243,7 +262,7 @@ export const Route = createFileRoute('/api/public/hooks/appointment-reminders')(
                     kind: 'appointment-reminder',
                     toPhone: a.patient_phone,
                     messageKey: `wa-reminder-${a.id}-h${hours}`,
-                    ...smsMessage('appointment-reminder', ctxFor(a, hours)),
+                    ...smsMessage('appointment-reminder', ctxFor(visit, hours)),
                   })
                   if (r.ok && !r.skipped) texted++
                 }
