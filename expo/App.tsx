@@ -4,9 +4,10 @@ import {
   View,
   ActivityIndicator,
   Text,
-  SafeAreaView,
   StatusBar,
+  Platform,
 } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView, WebViewNavigation } from "react-native-webview";
 
 /**
@@ -17,6 +18,10 @@ import { WebView, WebViewNavigation } from "react-native-webview";
  * updates the app instantly. Native screens can be added later alongside
  * the WebView (e.g. Face ID gate, push-token registration, native settings).
  */
+
+// The WebView class types its props as `WebViewProps & P`; the default P of
+// `undefined` collapses that to `never` under current TypeScript.
+type NoExtraProps = Record<never, never>;
 
 const ENTRY_URL = "https://modobook.uk/app";
 const ALLOWED_HOSTS = [
@@ -49,7 +54,7 @@ function isAllowedUrl(url: string): boolean {
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const webviewRef = useRef<WebView>(null);
+  const webviewRef = useRef<WebView<NoExtraProps>>(null);
 
   const onNavigationStateChange = (navState: WebViewNavigation) => {
     if (!isAllowedUrl(navState.url)) {
@@ -61,13 +66,22 @@ export default function App() {
   };
 
   return (
+    <SafeAreaProvider>
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F5EFE6" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Text style={styles.title}>Modo Practitioner</Text>
       </View>
       <View style={styles.webviewWrap}>
-        <WebView
+        {Platform.OS === "web" ? (
+          // The embedded browser only exists on a phone; Quick view shows this note.
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>
+              Modo Practitioner opens the live MODO app when installed on a phone.
+            </Text>
+          </View>
+        ) : (
+        <WebView<NoExtraProps>
           ref={webviewRef}
           source={{ uri: ENTRY_URL }}
           style={styles.webview}
@@ -91,7 +105,7 @@ export default function App() {
           thirdPartyCookiesEnabled
           startInLoadingState
           renderLoading={() => (
-            <View style={styles.loader}>
+            <View style={[StyleSheet.absoluteFill, styles.loader]}>
               <ActivityIndicator size="large" color="#3F7F7C" />
             </View>
           )}
@@ -103,8 +117,10 @@ export default function App() {
             </View>
           )}
         />
+        )}
       </View>
     </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
@@ -135,7 +151,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5EFE6",
   },
   loader: {
-    ...StyleSheet.absoluteFillObject,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#F5EFE6",
