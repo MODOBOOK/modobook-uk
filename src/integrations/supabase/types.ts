@@ -3789,6 +3789,7 @@ export type Database = {
           auth_email_ttl_minutes: number
           batch_size: number
           id: number
+          marketing_hourly_cap: number
           retry_after_until: string | null
           send_delay_ms: number
           transactional_email_ttl_minutes: number
@@ -3799,6 +3800,7 @@ export type Database = {
           auth_email_ttl_minutes?: number
           batch_size?: number
           id?: number
+          marketing_hourly_cap?: number
           retry_after_until?: string | null
           send_delay_ms?: number
           transactional_email_ttl_minutes?: number
@@ -3808,6 +3810,7 @@ export type Database = {
           auth_email_ttl_minutes?: number
           batch_size?: number
           id?: number
+          marketing_hourly_cap?: number
           retry_after_until?: string | null
           send_delay_ms?: number
           transactional_email_ttl_minutes?: number
@@ -4622,11 +4625,14 @@ export type Database = {
       }
       marketing_campaigns: {
         Row: {
+          batch_released: number
           body_json: NonNullable<Json>
           created_at: string
           failed_count: number
           id: string
           name: string
+          next_batch_at: string | null
+          paused_at: string | null
           practitioner_id: string
           preheader: string | null
           recipient_count: number
@@ -4642,11 +4648,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          batch_released?: number
           body_json?: NonNullable<Json>
           created_at?: string
           failed_count?: number
           id?: string
           name: string
+          next_batch_at?: string | null
+          paused_at?: string | null
           practitioner_id: string
           preheader?: string | null
           recipient_count?: number
@@ -4661,11 +4670,14 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          batch_released?: number
           body_json?: NonNullable<Json>
           created_at?: string
           failed_count?: number
           id?: string
           name?: string
+          next_batch_at?: string | null
+          paused_at?: string | null
           practitioner_id?: string
           preheader?: string | null
           recipient_count?: number
@@ -11137,6 +11149,10 @@ export type Database = {
           id: string
           percent_off: number
         }[]
+      }
+      marketing_queue_backlog: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       move_to_dlq: {
         Args: {

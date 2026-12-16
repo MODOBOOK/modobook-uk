@@ -1,3 +1,8 @@
+## Email campaign batches
+- [x] Campaigns reach up to 5,000 patients in batches of 500, one batch an hour, with pause, resume and stop
+- [ ] Raise marketing speed to 500 an hour (email_send_state.marketing_hourly_cap) — waits on Ryan confirming the workspace email allowance is 1,000 an hour
+- [ ] Patients missed by earlier large campaigns (Supreme, Form Clinic, ICosmetics) — waits on Ryan deciding whether to resend
+
 ## Custom clinical note templates
 - [x] Move management out of Booking settings into a dedicated Clinical note templates page under Services & forms; browser verified menu navigation, dedicated heading, editor opening/cancellation, desktop sidebar and removal from Booking settings. Build OK; preview only.
 - [x] Store clinic-private saved templates with owner-only management and active-staff read access

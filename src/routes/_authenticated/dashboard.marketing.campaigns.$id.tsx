@@ -4,8 +4,12 @@ import { useServerFn } from '@tanstack/react-start'
 import {
   getCampaign, saveCampaignDraft, sendCampaignNow, scheduleCampaign,
   cancelScheduledCampaign, sendTestEmail, listSegments, previewSegmentCount,
-  listTemplates, getCampaignAnalytics,
+  listTemplates, getCampaignAnalytics, setCampaignSending,
 } from '@/lib/marketing.functions'
+import {
+  CAMPAIGN_BATCH_SIZE, CAMPAIGN_RECIPIENT_LIMIT, batchProgress, campaignAudienceSize, campaignBatchCount,
+} from '@/lib/campaign-batching'
+import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -48,6 +52,7 @@ function CampaignEditor() {
   const previewCount = useServerFn(previewSegmentCount)
   const tmplsFn = useServerFn(listTemplates)
   const analyticsFn = useServerFn(getCampaignAnalytics)
+  const setSending = useServerFn(setCampaignSending)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -95,6 +100,25 @@ function CampaignEditor() {
   }, [segmentId])
 
   const readOnly = campaign && (campaign.status === 'sent' || campaign.status === 'sending')
+  const isSending = campaign?.status === 'sending'
+  const audience = campaignAudienceSize(recipientCount ?? 0)
+  const batches = campaignBatchCount(audience)
+
+  // Keep the batch progress fresh while the campaign is going out.
+  useEffect(() => {
+    if (!isSending) return
+    const t = setInterval(() => { get({ data: { id } }).then(setCampaign).catch(() => {}) }, 60_000)
+    return () => clearInterval(t)
+  }, [isSending, id])
+
+  async function doSending(action: 'pause' | 'resume' | 'stop') {
+    if (action === 'stop' && !confirm('Stop this campaign? Patients who have not had it yet will not receive it.')) return
+    try {
+      const c = await setSending({ data: { id, action } })
+      setCampaign(c)
+      toast.success(action === 'pause' ? 'Paused' : action === 'resume' ? 'Sending again' : 'Campaign stopped')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed') }
+  }
 
   async function doSave(silent = false) {
     setSaving(true)
@@ -111,11 +135,17 @@ function CampaignEditor() {
 
   async function doSendNow() {
     await doSave(true)
-    if (!confirm(`Send this to ${recipientCount ?? 0} patients now?`)) return
+    const how = batches > 1 ? ` It goes out in ${batches} batches of up to ${CAMPAIGN_BATCH_SIZE}, one batch an hour.` : ''
+    if (!confirm(`Send this to ${audience.toLocaleString()} patients now?${how}`)) return
     try {
-      const r = await sendNow({ data: { id } })
-      toast.success(`Sent to ${(r as any).sent} recipients`)
-      navigate({ to: '/dashboard/marketing' })
+      const r = await sendNow({ data: { id } }) as any
+      if (r.hasMore) {
+        toast.success(`Sending started to ${Number(r.recipients).toLocaleString()} patients`)
+        setCampaign(await get({ data: { id } }))
+      } else {
+        toast.success(`Sent to ${r.sent} recipients`)
+        navigate({ to: '/dashboard/marketing' })
+      }
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Send failed') }
   }
 
@@ -246,6 +276,12 @@ function CampaignEditor() {
           <p className="text-sm text-muted-foreground">
             {recipientCount === null ? '…' : <><b>{recipientCount}</b> opted-in {recipientCount === 1 ? 'patient' : 'patients'} match</>}
           </p>
+          {!readOnly && recipientCount !== null && recipientCount > CAMPAIGN_BATCH_SIZE && (
+            <p className="text-xs text-muted-foreground">
+              Sent in {batches} batches of up to {CAMPAIGN_BATCH_SIZE} patients, one batch an hour.
+              {recipientCount > CAMPAIGN_RECIPIENT_LIMIT && <> Only the first {CAMPAIGN_RECIPIENT_LIMIT.toLocaleString()} patients receive it.</>}
+            </p>
+          )}
         </CardContent></Card>
 
         {!readOnly && (
@@ -359,11 +395,46 @@ function CampaignEditor() {
               <Button variant="destructive" className="w-full" onClick={doCancel}>Cancel schedule</Button>
             </>
           )}
+          {isSending && <SendingProgress campaign={campaign} onAction={doSending} />}
           {readOnly && campaign?.status === 'sent' && (
             <p className="text-sm text-muted-foreground">Sent on {new Date(campaign.sent_at).toLocaleString()}.</p>
           )}
         </CardContent></Card>
       </div>
+    </div>
+  )
+}
+
+function SendingProgress({ campaign, onAction }: { campaign: any; onAction: (a: 'pause' | 'resume' | 'stop') => void }) {
+  const p = batchProgress(campaign)
+  const paused = !!campaign.paused_at
+  const allReleased = p.batch >= p.batches
+  const next = campaign.next_batch_at ? new Date(campaign.next_batch_at) : null
+  return (
+    <div className="space-y-3" data-testid="campaign-sending-progress">
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{paused ? 'Paused' : 'Sending in batches'}</p>
+        <p className="text-sm text-muted-foreground">
+          Batch {p.batch} of {p.batches} · {p.handed.toLocaleString()} of {p.total.toLocaleString()} sent
+        </p>
+      </div>
+      <Progress value={p.total ? Math.round((p.handed / p.total) * 100) : 0} />
+      {!paused && (
+        <p className="text-xs text-muted-foreground">
+          {p.batchInProgress
+            ? allReleased ? 'The last batch is going out now.' : 'The next batch starts once this one has gone out.'
+            : next ? `Next batch starts around ${next.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Next batch starts shortly.'}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button variant="outline" className="flex-1" onClick={() => onAction(paused ? 'resume' : 'pause')}>
+          {paused ? 'Resume sending' : 'Pause'}
+        </Button>
+        <Button variant="destructive" className="flex-1" onClick={() => onAction('stop')}>Stop campaign</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Pausing holds everyone still waiting. A few emails already on their way may still arrive.
+      </p>
     </div>
   )
 }

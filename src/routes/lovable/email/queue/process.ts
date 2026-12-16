@@ -7,8 +7,9 @@ const DEFAULT_BATCH_SIZE = 10
 const DEFAULT_SEND_DELAY_MS = 200
 const DEFAULT_AUTH_TTL_MINUTES = 15
 const DEFAULT_TRANSACTIONAL_TTL_MINUTES = 60
-// Bulk marketing emails sent per hour across the whole workspace. Keeps a
-// big campaign from eating the daily allowance and starving booking emails.
+// Bulk marketing emails sent per hour across the whole workspace, unless
+// email_send_state.marketing_hourly_cap says otherwise. It must stay below the
+// workspace's hourly app-email limit so booking emails always have room.
 const MARKETING_HOURLY_CAP = 60
 
 // Check if an error is a rate-limit (429) response.
@@ -120,7 +121,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
         // 1. Check rate-limit cooldown and read queue config
         const { data: state } = await supabase
           .from('email_send_state')
-          .select('retry_after_until, batch_size, send_delay_ms, auth_email_ttl_minutes, transactional_email_ttl_minutes')
+          .select('retry_after_until, batch_size, send_delay_ms, auth_email_ttl_minutes, transactional_email_ttl_minutes, marketing_hourly_cap')
           .single()
 
         // During a rate-limit cooldown we still push a trickle of critical
@@ -151,7 +152,8 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
         if (marketingCountError) {
           console.error('Failed to count marketing sends this hour', { error: marketingCountError })
         }
-        const bulkBudget = Math.max(0, MARKETING_HOURLY_CAP - (marketingSentThisHour ?? 0))
+        const marketingHourlyCap = state?.marketing_hourly_cap ?? MARKETING_HOURLY_CAP
+        const bulkBudget = Math.max(0, marketingHourlyCap - (marketingSentThisHour ?? 0))
 
         let totalProcessed = 0
 
@@ -178,7 +180,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
 
           // Cooldown: critical only, and only a small trickle.
           // Normal: critical first, marketing gets whatever hourly bulk
-          // budget remains (60/hour), then capacity left in the batch.
+          // budget remains, then capacity left in the batch.
           const candidates = inCooldown
             ? critical.slice(0, 3)
             : [...critical, ...bulk.slice(0, bulkBudget)].slice(0, batchSize)

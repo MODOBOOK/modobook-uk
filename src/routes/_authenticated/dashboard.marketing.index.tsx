@@ -1,3 +1,4 @@
+import { batchProgress } from '@/lib/campaign-batching'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
@@ -23,6 +24,7 @@ type Campaign = {
   id: string; name: string; subject: string; status: string;
   scheduled_for: string | null; sent_at: string | null;
   recipient_count: number; sent_count: number; failed_count: number;
+  suppressed_count?: number; batch_released?: number; paused_at?: string | null;
 }
 
 function statusBadge(status: string) {
@@ -134,6 +136,10 @@ function CampaignsPage() {
                   <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
                     {statusBadge(c.status)}
                     {c.status === 'scheduled' && c.scheduled_for && <span>Sends {new Date(c.scheduled_for).toLocaleString()}</span>}
+                    {c.status === 'sending' && (() => {
+                      const p = batchProgress(c)
+                      return <span>{c.paused_at ? 'Paused · ' : ''}Batch {p.batch} of {p.batches} · {p.handed.toLocaleString()} of {p.total.toLocaleString()} sent</span>
+                    })()}
                     {c.status === 'sent' && <span><Users2 className="h-3 w-3 inline mr-1" />{c.sent_count}/{c.recipient_count} sent</span>}
                     {c.sent_at && <span>· {new Date(c.sent_at).toLocaleDateString()}</span>}
                   </div>

@@ -218,6 +218,20 @@
       "when": 1797239661459,
       "tag": "0030_notify_triggers_direct_profile_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797459438152,
+      "tag": "0031_campaign_hourly_batches",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797459581060,
+      "tag": "0032_marketing_hourly_cap_setting",
+      "breakpoints": true
     }
   ]
 }

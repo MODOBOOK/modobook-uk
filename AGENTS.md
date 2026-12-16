@@ -54,3 +54,4 @@
 - Clinical note templates are clinic-scoped, managed on their dedicated Services & forms page through authenticated owner-only functions, and selected via the shared NoteTemplatePicker with an explicit clinic id; active staff can read templates. Why: reusable wording must stay isolated and patient note-taking must not become template management.
 - System note-template visibility is stored on profiles, changed only by the clinic owner, and applied through visibleNoteTemplates in every shared picker; custom templates stay visible. Why: the clinic's saved choice must agree across patient notes and consultations.
 - Reminders and delayed confirmation texts send per visit via groupVisits. Why: one message, first time only.
+- Campaign emails are fed to the queue via campaign-batching.ts, never bulk-queued. Why: queued emails expire.

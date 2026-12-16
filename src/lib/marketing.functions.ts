@@ -4,13 +4,37 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { z } from 'zod'
 import type { Block } from '@/lib/email-templates/marketing-broadcast'
 
-const RECIPIENT_LIMIT = 2000
-// Max marketing emails enqueued per dispatch run; the cron resumes the rest.
-// Keep bulk campaigns behind time-sensitive booking and medical-form emails.
-// Ten messages per five-minute dispatch prevents a campaign from monopolising
-// the transactional queue or triggering the provider's burst limit.
-const CAMPAIGN_BATCH_SIZE = 10
+import {
+  CAMPAIGN_RECIPIENT_LIMIT, MARKETING_QUEUE_TARGET, campaignBatchCount,
+  planBatch, queueAllowance, shareAllowance,
+} from '@/lib/campaign-batching'
+
 const COOLDOWN_HOURS = 6
+const PAGE = 1000
+
+// The API returns at most 1000 rows per request, so page through them all.
+// `build` must return a fresh query each call, ordered by a unique column.
+async function fetchAllRows<T>(build: () => any, max: number): Promise<T[]> {
+  const rows: T[] = []
+  for (let from = 0; from < max; from += PAGE) {
+    const { data, error } = await build().range(from, Math.min(from + PAGE, max) - 1)
+    if (error) throw new Error(error.message)
+    rows.push(...((data || []) as T[]))
+    if (!data || data.length < PAGE) break
+  }
+  return rows
+}
+
+// Marketing emails still waiting in the email queue, across every clinic.
+// When it cannot be read, report a full queue so nothing more is handed over.
+async function marketingQueueBacklog(supabase: any): Promise<number> {
+  const { data, error } = await supabase.rpc('marketing_queue_backlog')
+  if (error) {
+    console.error('[marketing] could not read the email queue backlog', error.message)
+    return MARKETING_QUEUE_TARGET
+  }
+  return typeof data === 'number' ? data : 0
+}
 
 // ---------- schemas ----------
 const BlockSchema: z.ZodType<Block> = z.union([
@@ -116,31 +140,33 @@ async function resolveSegmentRecipients(
   practitionerId: string,
   segmentId: string | null,
 ): Promise<Array<{ id: string; email: string; full_name: string; first_name: string }>> {
-  // Base: opted-in, non-archived, non-blocked, has email
-  let base = supabase
-    .from('clinic_clients')
-    .select('id, email, full_name')
-    .eq('profile_id', practitionerId)
-    .eq('marketing_opt_in', true)
-    .eq('archived', false)
-    .eq('is_blocked', false)
-    .not('email', 'is', null)
-
   let rules: any = {}
+  let staticIds: string[] | null = null
   if (segmentId) {
     const { data: seg } = await supabase
       .from('marketing_segments').select('*').eq('id', segmentId).eq('practitioner_id', practitionerId).maybeSingle()
     if (!seg) throw new Error('Segment not found')
     rules = seg.rules || {}
     if (seg.kind === 'static' && Array.isArray(rules.static_ids) && rules.static_ids.length) {
-      base = base.in('id', rules.static_ids)
+      staticIds = rules.static_ids
     }
-    if (rules.gender) base = base.eq('gender', rules.gender)
   }
 
-  const { data: clients, error } = await base
-  if (error) throw new Error(error.message)
-  let list = (clients || []) as Array<{ id: string; email: string; full_name: string }>
+  // Base: opted-in, non-archived, non-blocked, has email
+  const build = () => {
+    let q = supabase
+      .from('clinic_clients')
+      .select('id, email, full_name')
+      .eq('profile_id', practitionerId)
+      .eq('marketing_opt_in', true)
+      .eq('archived', false)
+      .eq('is_blocked', false)
+      .not('email', 'is', null)
+    if (staticIds) q = q.in('id', staticIds)
+    if (rules.gender) q = q.eq('gender', rules.gender)
+    return q.order('id')
+  }
+  let list = await fetchAllRows<{ id: string; email: string; full_name: string }>(build, 20000)
 
   // Dynamic filters requiring joins (last visit / upcoming / treatments / locations)
   const needsAppointmentFilter =
@@ -247,13 +273,15 @@ export const previewSegmentCount = createServerFn({ method: 'POST' })
 
 async function resolveSegmentRecipientsInline(supabase: any, practitionerId: string, kind: string, rules: any) {
   // Duplicate small logic path — matches resolveSegmentRecipients without a segment row.
-  let base = supabase.from('clinic_clients').select('id, email, full_name, gender')
-    .eq('profile_id', practitionerId).eq('marketing_opt_in', true).eq('archived', false)
-    .eq('is_blocked', false).not('email', 'is', null)
-  if (kind === 'static' && Array.isArray(rules.static_ids) && rules.static_ids.length) base = base.in('id', rules.static_ids)
-  if (rules.gender) base = base.eq('gender', rules.gender)
-  const { data: clients } = await base
-  let list = (clients || []) as any[]
+  const build = () => {
+    let q = supabase.from('clinic_clients').select('id, email, full_name, gender')
+      .eq('profile_id', practitionerId).eq('marketing_opt_in', true).eq('archived', false)
+      .eq('is_blocked', false).not('email', 'is', null)
+    if (kind === 'static' && Array.isArray(rules.static_ids) && rules.static_ids.length) q = q.in('id', rules.static_ids)
+    if (rules.gender) q = q.eq('gender', rules.gender)
+    return q.order('id')
+  }
+  let list = await fetchAllRows<any>(build, 20000)
   const needsAppt = rules.last_visit_within_days || rules.no_visit_within_days || rules.has_upcoming !== undefined ||
     (rules.treatment_ids && rules.treatment_ids.length) || (rules.location_ids && rules.location_ids.length)
   if (needsAppt && list.length) {
@@ -432,9 +460,20 @@ async function checkCooldown(supabase: any, userId: string) {
   if ((count || 0) > 0) {
     throw new Error(`For patient safety we only allow one campaign every ${COOLDOWN_HOURS} hours.`)
   }
+  // A campaign still going out in batches has no finish time yet.
+  const { count: sending } = await supabase.from('marketing_campaigns')
+    .select('id', { count: 'exact', head: true })
+    .eq('practitioner_id', userId)
+    .eq('status', 'sending')
+  if ((sending || 0) > 0) {
+    throw new Error('Your previous campaign is still sending. Wait for it to finish, or stop it first.')
+  }
 }
 
-async function dispatchCampaign(campaignId: string, practitionerId: string) {
+// Hands over the next slice of a campaign. Patients are released in batches
+// (see campaign-batching.ts) and wait in the campaign, not in the email queue:
+// `allowance` is how many emails the queue has room for right now.
+async function dispatchCampaign(campaignId: string, practitionerId: string, allowance: number) {
   const { tryEnqueueAppEmail, getPractitionerBranding } = await import('@/lib/email/send.server')
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
   const supabase = supabaseAdmin
@@ -444,6 +483,19 @@ async function dispatchCampaign(campaignId: string, practitionerId: string) {
     .select('*').eq('id', campaignId).maybeSingle()
   if (cErr || !campaign) throw new Error('Campaign not found')
   if (campaign.status === 'sent') return { ok: true, skipped: 'already_processing' }
+  if (campaign.paused_at) return { ok: true, skipped: 'paused' }
+
+  const started = campaign.status === 'sending' && (campaign.batch_released || 0) > 0
+  if (started) {
+    // Nothing to do this run: no room in the queue, or the hour is not up yet.
+    if (allowance <= 0) return { ok: true, skipped: 'queue_full' }
+    const { count: handedSoFar } = await supabase.from('marketing_campaign_recipients')
+      .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId)
+    const waitingForHour = campaign.next_batch_at && new Date(campaign.next_batch_at).getTime() > Date.now()
+    if ((handedSoFar || 0) >= campaign.batch_released && campaign.batch_released < campaign.recipient_count && waitingForHour) {
+      return { ok: true, skipped: 'waiting_for_next_batch' }
+    }
+  }
 
   // Lock
   await supabase.from('marketing_campaigns').update({ status: 'sending' })
@@ -457,15 +509,25 @@ async function dispatchCampaign(campaignId: string, practitionerId: string) {
 
     // Reuse authenticated resolver logic via admin client (RLS bypassed but scoped by practitioner id)
     const recipients = await resolveSegmentRecipients(supabase, practitionerId, campaign.segment_id)
-    const allCapped = recipients.slice(0, RECIPIENT_LIMIT)
+    const allCapped = recipients.slice(0, CAMPAIGN_RECIPIENT_LIMIT)
 
     // Skip anyone already queued/sent for this campaign (resumed run).
-    const { data: doneRows } = await supabase.from('marketing_campaign_recipients')
-      .select('client_id').eq('campaign_id', campaignId).limit(RECIPIENT_LIMIT)
-    const alreadyDone = new Set(((doneRows || []) as any[]).map((r) => r.client_id))
+    const doneRows = await fetchAllRows<{ client_id: string | null }>(
+      () => supabase.from('marketing_campaign_recipients')
+        .select('client_id').eq('campaign_id', campaignId).order('id'),
+      CAMPAIGN_RECIPIENT_LIMIT * 2,
+    )
+    const alreadyDone = new Set(doneRows.map((r) => r.client_id))
     const remaining = allCapped.filter((r: any) => !alreadyDone.has(r.id))
-    // Pace bulk sends so booking/medical-form emails aren't stuck behind a big blast.
-    const capped = remaining.slice(0, CAMPAIGN_BATCH_SIZE)
+    const plan = planBatch({
+      total: allCapped.length,
+      handed: allCapped.length - remaining.length,
+      released: campaign.batch_released || 0,
+      nextBatchAt: campaign.next_batch_at,
+      now: new Date(),
+    })
+    // Only hand over what the released batch and the email queue have room for.
+    const capped = remaining.slice(0, Math.max(0, Math.min(plan.room, allowance)))
     const hasMore = remaining.length > capped.length
 
     // Pre-compute last treatment name per client (for {{last_treatment}} merge tag)
@@ -488,8 +550,10 @@ async function dispatchCampaign(campaignId: string, practitionerId: string) {
         campaign_id: campaignId, practitioner_id: practitionerId,
         client_id: r.id, email: r.email, message_id: messageId, status: 'queued',
       })
-      if (insErr && !String(insErr.message).includes('duplicate')) {
-        failed++; continue
+      // A duplicate means another run already took this patient: never email twice.
+      if (insErr) {
+        if (!String(insErr.message).includes('duplicate')) failed++
+        continue
       }
 
       const res = await tryEnqueueAppEmail({
@@ -522,9 +586,7 @@ async function dispatchCampaign(campaignId: string, practitionerId: string) {
     }
 
 
-    const { count: doneCount } = await supabase.from('marketing_campaign_recipients')
-      .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId)
-
+    // Scoped to 'sending' so a campaign the clinic stopped during this run stays stopped.
     await supabase.from('marketing_campaigns').update({
       status: hasMore ? 'sending' : 'sent',
       sent_at: hasMore ? campaign.sent_at : new Date().toISOString(),
@@ -532,11 +594,18 @@ async function dispatchCampaign(campaignId: string, practitionerId: string) {
       sent_count: (campaign.sent_count || 0) + sent,
       failed_count: (campaign.failed_count || 0) + failed,
       suppressed_count: (campaign.suppressed_count || 0) + suppressed,
-    }).eq('id', campaignId)
+      batch_released: plan.released,
+      next_batch_at: hasMore ? plan.nextBatchAt : null,
+    }).eq('id', campaignId).eq('status', 'sending')
 
-    return { ok: true, sent, failed, suppressed, total: capped.length, queuedSoFar: doneCount || 0, hasMore }
+    return {
+      ok: true, sent, failed, suppressed, total: capped.length,
+      recipients: allCapped.length, batches: campaignBatchCount(allCapped.length), hasMore,
+    }
   } catch (e) {
-    await supabase.from('marketing_campaigns').update({ status: 'failed' }).eq('id', campaignId)
+    // A campaign already under way is retried on the next run; only a campaign
+    // that fails before anything was released is marked failed.
+    if (!started) await supabase.from('marketing_campaigns').update({ status: 'failed' }).eq('id', campaignId)
     throw e
   }
 }
@@ -552,8 +621,31 @@ export const sendCampaignNow = createServerFn({ method: 'POST' })
     if (!c.subject || !Array.isArray(c.body_json) || c.body_json.length === 0) {
       throw new Error('Add a subject and some content before sending')
     }
-    await checkCooldown(context.supabase, (await getOwnerProfileId(context.supabase, context.userId)))
-    return await dispatchCampaign(data.id, (await getOwnerProfileId(context.supabase, context.userId)))
+    const pid = await getOwnerProfileId(context.supabase, context.userId)
+    await checkCooldown(context.supabase, pid)
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const backlog = await marketingQueueBacklog(supabaseAdmin)
+    return await dispatchCampaign(data.id, pid, queueAllowance(backlog))
+  })
+
+// Pause, resume or stop a campaign that is part-way through its batches.
+export const setCampaignSending = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((raw: unknown) => z.object({
+    id: z.string().uuid(), action: z.enum(['pause', 'resume', 'stop']),
+  }).parse(raw))
+  .handler(async ({ data, context }) => {
+    const pid = await getOwnerProfileId(context.supabase, context.userId)
+    const c = await assertOwnCampaign(context.supabase, pid, data.id)
+    if (c.status !== 'sending') throw new Error('This campaign is not currently sending')
+    const patch =
+      data.action === 'pause' ? { paused_at: new Date().toISOString() }
+      : data.action === 'resume' ? { paused_at: null }
+      : { status: 'sent', sent_at: new Date().toISOString(), paused_at: null, next_batch_at: null }
+    const { data: row, error } = await context.supabase.from('marketing_campaigns')
+      .update(patch).eq('id', data.id).eq('practitioner_id', pid).eq('status', 'sending').select().single()
+    if (error) throw new Error(error.message)
+    return row
   })
 
 export const sendTestEmail = createServerFn({ method: 'POST' })
@@ -605,15 +697,19 @@ export const getCampaignAnalytics = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => z.object({ id: z.string().uuid() }).parse(raw))
   .handler(async ({ data, context }) => {
-    await assertOwnCampaign(context.supabase, (await getOwnerProfileId(context.supabase, context.userId)), data.id)
-    const { data: recips, error } = await context.supabase.from('marketing_campaign_recipients')
-      .select('status, email, error_message, created_at')
-      .eq('campaign_id', data.id).eq('practitioner_id', (await getOwnerProfileId(context.supabase, context.userId)))
-      .order('created_at', { ascending: false }).limit(2000)
-    if (error) throw new Error(error.message)
+    const pid = await getOwnerProfileId(context.supabase, context.userId)
+    await assertOwnCampaign(context.supabase, pid, data.id)
+    const recips = await fetchAllRows<{ status: string; email: string; error_message: string | null; created_at: string }>(
+      () => context.supabase.from('marketing_campaign_recipients')
+        .select('status, email, error_message, created_at')
+        .eq('campaign_id', data.id).eq('practitioner_id', pid)
+        .order('created_at', { ascending: false }).order('id'),
+      CAMPAIGN_RECIPIENT_LIMIT * 2,
+    )
     const byStatus: Record<string, number> = {}
-    for (const r of recips || []) byStatus[r.status] = (byStatus[r.status] || 0) + 1
-    return { total: recips?.length || 0, byStatus, recipients: recips || [] }
+    for (const r of recips) byStatus[r.status] = (byStatus[r.status] || 0) + 1
+    // Totals cover everyone; the detailed list stays short enough to show.
+    return { total: recips.length, byStatus, recipients: recips.slice(0, 1000) }
   })
 
 // ---------- Overview ----------
@@ -775,13 +871,23 @@ export async function processScheduledCampaigns() {
   const { data: due } = await supabaseAdmin.from('marketing_campaigns')
     .select('id, practitioner_id').eq('status', 'scheduled').lte('scheduled_for', nowIso).limit(20)
   // Resume any campaign still part-way through its paced batches.
+  // Least recently handled first, so every clinic gets a turn.
   const { data: inProgress } = await supabaseAdmin.from('marketing_campaigns')
-    .select('id, practitioner_id').eq('status', 'sending').limit(20)
+    .select('id, practitioner_id').eq('status', 'sending').is('paused_at', null)
+    .order('updated_at', { ascending: true }).limit(20)
   const queue = [...((due || []) as any[]), ...((inProgress || []) as any[])]
   const results: any[] = []
-  for (const c of queue) {
-    try { results.push({ id: c.id, ...(await dispatchCampaign(c.id, c.practitioner_id)) }) }
-    catch (e) { results.push({ id: c.id, error: e instanceof Error ? e.message : String(e) }) }
+  const backlog = queue.length ? await marketingQueueBacklog(supabaseAdmin) : 0
+  let spent = 0
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i]
+    // Share what the email queue has room for between the campaigns still to run.
+    const allowance = shareAllowance(queueAllowance(backlog, spent), queue.length - i)[0] ?? 0
+    try {
+      const r: any = await dispatchCampaign(c.id, c.practitioner_id, allowance)
+      spent += r.total || 0
+      results.push({ id: c.id, ...r })
+    } catch (e) { results.push({ id: c.id, error: e instanceof Error ? e.message : String(e) }) }
   }
   return { processed: results.length, results }
 }
