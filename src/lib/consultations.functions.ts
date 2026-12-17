@@ -169,7 +169,7 @@ export const getBookedTreatmentsForConsultation = createServerFn({ method: "GET"
     if (!email && !name) return null;
     let q = supabase
       .from("appointments")
-      .select("id, scheduled_date, start_time, treatment_name_snapshot, treatment_price_snapshot, status, payment_hold_expires_at")
+      .select("id, scheduled_date, start_time, treatment_name_snapshot, treatment_price_snapshot, status, payment_hold_expires_at, total_amount, amount_paid_cents, amount_refunded_cents, payment_status")
       .eq("profile_id", pid)
       .not("status", "in", "(cancelled,no_show)")
       .order("scheduled_date", { ascending: false })
@@ -191,6 +191,10 @@ export const getBookedTreatmentsForConsultation = createServerFn({ method: "GET"
         start_time: a.start_time,
         treatment_name_snapshot: a.treatment_name_snapshot,
         treatment_price_snapshot: a.treatment_price_snapshot,
+        total_amount: a.total_amount,
+        amount_paid_cents: a.amount_paid_cents,
+        amount_refunded_cents: a.amount_refunded_cents,
+        payment_status: a.payment_status,
       })),
       londonDay(new Date(cons.created_at)),
       londonDay(new Date()),

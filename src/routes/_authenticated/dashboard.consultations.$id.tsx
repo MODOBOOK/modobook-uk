@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { CONSULTATION_STAGES, CONSULTATION_STAGE_COUNT, consultationStage, storedStepForStage, hasInvoiceRecord } from "@/lib/consultation-steps";
 import { toast } from "sonner";
-import { bookedNotLogged, bookedToProduct, loadsAutomatically, type BookedVisit } from "@/lib/consultation-booked";
+import { bookedInvoiceLines, bookedNotLogged, bookedPayment, bookedToProduct, loadsAutomatically, type BookedVisit } from "@/lib/consultation-booked";
 import { uploadFileBatch } from "@/lib/upload-file-batch";
 import { useDemoGuard } from "@/hooks/use-demo-mode";
 import { ClientFormsList } from "@/components/patient/ClientFormsList";
@@ -242,10 +242,6 @@ export function ConsultationWizard() {
     } finally { setSaving(false); }
   }
 
-  // An invoice already saved on an older record stays visible; it is decided
-  // once on load so the card does not vanish while it is being edited.
-  const [showInvoice, setShowInvoice] = useState(false);
-  useEffect(() => { if (c && hasInvoiceRecord(c.invoice)) setShowInvoice(true); }, [c?.id]); // eslint-disable-line
 
   // Sub-sections all start closed and only one is open at a time, so the
   // whole stage stays visible as a short list of cards.
@@ -383,14 +379,12 @@ export function ConsultationWizard() {
           <Section {...sectionProps("followup")} icon={CalendarPlus} title="Follow-up" subtitle="When the patient should come back" status={status.followup} onContinue={() => continueTo("followup", "after")}>
             <FollowUp plan={c.treatment_plan} clientId={c.patient_id} onChange={(v: any) => setField("treatment_plan", v)} />
           </Section>
-          <Section {...sectionProps("after")} icon={Camera} title="After photos" subtitle="Results right after treatment" status={status.after}>
+          <Section {...sectionProps("after")} icon={Camera} title="After photos" subtitle="Results right after treatment" status={status.after} onContinue={() => continueTo("after", "invoice")}>
             <Step6 profileId={c.profile_id} consultationId={c.id} photos={c.after_photos} onChange={(v: any) => setField("after_photos", v)} />
           </Section>
-          {showInvoice && (
-            <Section {...sectionProps("invoice")} icon={Receipt} title="Invoice" subtitle="Saved on this record" status={{ label: "On record", done: true }}>
-              <Step8 invoice={c.invoice} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} />
-            </Section>
-          )}
+          <Section {...sectionProps("invoice")} icon={Receipt} title="Payment" subtitle="Invoice, payment link and what's been paid" status={paymentStatus(c.invoice, completed ? null : booked)}>
+            <Step8 invoice={c.invoice} booked={completed ? null : booked} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} />
+          </Section>
           <Button onClick={complete} disabled={completed || saving} className="h-11 w-full">
             {completed ? <><Check className="mr-2 h-4 w-4" />Completed</> : "Complete consultation"}
           </Button>
@@ -994,7 +988,28 @@ function FollowUp({ plan, clientId, onChange }: any) {
 
 type InvLine = { description: string; qty: number; unitPrice: number };
 
-function Step8({ invoice, email, patientName, consultationId, onChange }: any) {
+const money = (cents: number) => `£${(cents / 100).toFixed(2)}`;
+
+// True once the practitioner has put their own lines or amount on the invoice.
+function invoiceHasLines(invoice: any) {
+  if (Number(invoice?.amount ?? 0) !== 0) return true;
+  if (typeof invoice?.notes === "string" && invoice.notes.trim()) return true;
+  return Array.isArray(invoice?.items) && invoice.items.length > 0;
+}
+
+function paymentStatus(invoice: any, booked: BookedVisit | null): SectionStatus {
+  if (invoice?.status === "paid") return { label: "Paid", done: true };
+  if (invoice?.status === "sent") return { label: "Invoice sent", done: true };
+  if (invoice?.payment_link) return { label: "Link created", done: true };
+  if (hasInvoiceRecord(invoice)) return { label: "On record", done: true };
+  if (booked?.items.length) {
+    const pay = bookedPayment(booked.items);
+    if (pay.booked_cents > 0) return pay.due_cents > 0 ? { label: `${money(pay.due_cents)} due`, done: false } : { label: "Paid at booking", done: true };
+  }
+  return { label: "Not recorded", done: false };
+}
+
+function Step8({ invoice, booked, email, patientName, consultationId, onChange }: any) {
   const createLink = useServerFn(createPaymentLink);
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -1002,9 +1017,19 @@ function Step8({ invoice, email, patientName, consultationId, onChange }: any) {
   const feesAbsorbed = useFeesAbsorbed();
   const includeFees = invoice?.include_fees !== false && !feesAbsorbed;
   const feeCents = Number(invoice?.fee_cents ?? 0);
+  const bookedItems: BookedVisit["items"] = (booked as BookedVisit | null)?.items ?? [];
+  const pay = bookedPayment(bookedItems);
+  const bookedLines: InvLine[] = bookedInvoiceLines(bookedItems);
+  // Until the practitioner enters their own lines, the invoice starts from the
+  // booked treatments less what was already paid. Nothing is saved until they act.
+  const fromBooking = !invoiceHasLines(invoice) && bookedLines.length > 0;
   const items: InvLine[] = Array.isArray(invoice?.items) && invoice.items.length > 0
     ? invoice.items
+    : fromBooking ? bookedLines
     : [{ description: invoice?.notes ?? "", qty: 1, unitPrice: Number(invoice?.amount ?? 0) }];
+  const bookedWhen = booked
+    ? `${booked.basis === "today" ? "Booked today" : booked.basis === "upcoming" ? "Booked for" : "Booked on"}${booked.basis === "today" ? "" : ` ${new Date(`${booked.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`}`
+    : "";
   const subtotal = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0), 0);
   const amountNum = subtotal;
   const sendEmail = (invoice?.email ?? email ?? "").trim();
@@ -1206,6 +1231,30 @@ function Step8({ invoice, email, patientName, consultationId, onChange }: any) {
     <div className="space-y-4">
       <Header title="Invoice & payment" subtitle="Add line items, generate a Stripe link, download or email the branded invoice." />
 
+      {bookedItems.length > 0 && (
+        <div data-testid="booked-payment" className="rounded-lg border bg-muted/40 p-3 text-sm">
+          <p className="text-xs font-medium text-muted-foreground">{bookedWhen}</p>
+          <ul className="mt-1 space-y-0.5">
+            {bookedItems.map((item) => (
+              <li key={item.appointment_id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                <span className="min-w-0 break-words">{item.name}</span>
+                <span className="text-muted-foreground">{money(item.charge_cents ?? 0)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-2 space-y-0.5 border-t pt-2">
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Booked total</dt><dd>{money(pay.booked_cents)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Paid so far</dt><dd>{money(pay.paid_cents)}</dd></div>
+            <div className="flex justify-between gap-3 font-semibold"><dt>Balance to collect</dt><dd data-testid="booked-balance">{money(pay.due_cents)}</dd></div>
+          </dl>
+          {!fromBooking && (
+            <Button size="sm" variant="outline" className="mt-3 max-sm:h-11" onClick={() => setItems(bookedLines)}>
+              Use booked treatments
+            </Button>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2 rounded-lg border bg-card p-3">
         <div className="flex items-center justify-between">
           <Label className="text-sm font-semibold">Line items</Label>
@@ -1218,7 +1267,7 @@ function Step8({ invoice, email, patientName, consultationId, onChange }: any) {
             <div key={idx} className="grid grid-cols-12 gap-2 rounded-md border bg-background p-2">
               <Input className="col-span-6" placeholder="Description (e.g. Botox – 3 areas)" value={it.description} onChange={(e) => { const n = [...items]; n[idx] = { ...n[idx], description: e.target.value }; setItems(n); }} />
               <Input className="col-span-2" type="number" min="0" step="1" placeholder="Qty" value={it.qty} onChange={(e) => { const n = [...items]; n[idx] = { ...n[idx], qty: Number(e.target.value) || 0 }; setItems(n); }} />
-              <Input className="col-span-3" type="number" min="0" step="0.01" placeholder="Unit £" value={it.unitPrice} onChange={(e) => { const n = [...items]; n[idx] = { ...n[idx], unitPrice: Number(e.target.value) || 0 }; setItems(n); }} />
+              <Input className="col-span-3" type="number" min={Number(it.unitPrice) < 0 ? undefined : "0"} step="0.01" placeholder="Unit £" value={it.unitPrice} onChange={(e) => { const n = [...items]; n[idx] = { ...n[idx], unitPrice: Number(e.target.value) || 0 }; setItems(n); }} />
               <Button className="col-span-1" size="icon" variant="ghost" onClick={() => setItems(items.filter((_, i) => i !== idx))} aria-label="Remove">
                 <X className="h-4 w-4" />
               </Button>
