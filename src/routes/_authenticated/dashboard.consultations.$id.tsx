@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { CONSULTATION_STAGES, CONSULTATION_STAGE_COUNT, consultationStage, storedStepForStage, hasInvoiceRecord } from "@/lib/consultation-steps";
 import { toast } from "sonner";
+import { uploadFileBatch } from "@/lib/upload-file-batch";
 import { useDemoGuard } from "@/hooks/use-demo-mode";
 import { ClientFormsList } from "@/components/patient/ClientFormsList";
 import { ProductEntryCard, type LogProduct } from "@/components/consultation/ProductEntryCard";
@@ -316,7 +317,7 @@ export function ConsultationWizard() {
           <Section {...sectionProps("concerns")} icon={MessageSquare} title="Concerns" subtitle="What the patient wants to address" status={status.concerns} onContinue={() => continueTo("concerns", "assessment")}>
             <Step2 concerns={c.concerns} onChange={(v: any) => setField("concerns", v)} />
           </Section>
-          <Section {...sectionProps("assessment")} icon={Stethoscope} title="Assessment" subtitle="Clinical notes and before photos" status={status.assessment} onContinue={() => continueTo("assessment", "plan")}>
+          <Section {...sectionProps("assessment")} icon={Camera} title="Before photos" subtitle="Add one or several photos at once" status={status.assessment} onContinue={() => continueTo("assessment", "plan")}>
             <Step3 profileId={c.profile_id} consultationId={c.id} assessment={c.assessment} photos={c.before_photos} onChangeAssess={(v: any) => setField("assessment", v)} onChangePhotos={(v: any) => setField("before_photos", v)} />
           </Section>
           <Section {...sectionProps("plan")} icon={ClipboardList} title="Treatment plan" subtitle="What you recommend" status={status.plan} onContinue={() => continueTo("plan", "consent")}>
@@ -526,25 +527,20 @@ function Step2({ concerns, onChange }: { concerns: any; onChange: (v: any) => vo
   );
 }
 
-function Step3({ profileId, consultationId, assessment, photos, onChangeAssess, onChangePhotos }: any) {
+function Step3({ consultationId, profileId, assessment, photos, onChangeAssess, onChangePhotos }: any) {
+  // New consultations no longer take an assessment note. A note already saved
+  // on an older record stays here so nothing previously written is hidden.
+  const [hadNotes] = useState(() => hasText(assessment?.notes));
   return (
     <div className="space-y-4">
-      <Header title="Assessment" subtitle="Clinical notes and before photos." />
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label>Clinical assessment</Label>
-          <NoteTemplatePicker
-            profileId={profileId}
-            scope="assessment"
-            variant="ghost"
-            onInsert={(text) => onChangeAssess({ ...assessment, notes: appendTemplate(assessment?.notes ?? "", text) })}
-          />
-        </div>
-        <Textarea rows={5} value={assessment?.notes ?? ""} onChange={(e) => onChangeAssess({ ...assessment, notes: e.target.value })} placeholder="Skin condition, muscle tone, asymmetries…" />
-      </div>
-
-
+      <Header title="Before photos" subtitle="Add one or several photos at once." />
       <PhotoGrid label="Before photos" photos={photos ?? []} onChange={onChangePhotos} profileId={profileId} consultationId={consultationId} />
+      {hadNotes && (
+        <div className="space-y-1.5 border-t pt-4">
+          <Label htmlFor="saved-assessment-notes">Assessment notes saved earlier</Label>
+          <Textarea id="saved-assessment-notes" rows={4} value={assessment?.notes ?? ""} onChange={(e) => onChangeAssess({ ...assessment, notes: e.target.value })} />
+        </div>
+      )}
     </div>
   );
 }
@@ -1304,7 +1300,7 @@ function sectionStatuses(c: any) {
   return {
     medical: flagged ? done(`${flagged} flagged`) : hasText(c.medical?.notes) ? done("Notes added") : todo("Nothing flagged"),
     concerns: concerns ? done(`${concerns} selected`) : hasText(c.concerns?.notes) ? done("Notes added") : todo("None selected"),
-    assessment: assessment.length ? done(assessment.join(" · ")) : todo("Not started"),
+    assessment: assessment.length ? done(assessment.join(" · ")) : todo("No photos"),
     plan: hasText(plan.text) ? done("Plan added") : faceMapMarks(plan.face_map) ? done("Map marked") : todo("Not started"),
     consent: c.consent?.signature ? done("Signed") : consentForms ? todo(countLabel(consentForms, "form")) : todo("Not signed"),
     products: products ? done(`${products} logged`) : todo("None logged"),
@@ -1414,8 +1410,10 @@ function PhotoGrid({ label, photos, onChange, profileId, consultationId }: {
 
     setBusy(true);
     try {
+      // Every chosen photo is tried, and the ones that worked are kept even
+      // if another fails.
       const uploaded: string[] = [];
-      for (const f of arr) {
+      const { failures } = await uploadFileBatch(arr, async (f) => {
         const blob = await compressImageToBlob(f);
         const path = `${profileId}/consultations/${consultationId}/${crypto.randomUUID()}.jpg`;
         const { error } = await supabase.storage
@@ -1423,8 +1421,11 @@ function PhotoGrid({ label, photos, onChange, profileId, consultationId }: {
           .upload(path, blob, { upsert: false, contentType: "image/jpeg", cacheControl: "0" });
         if (error) throw error;
         uploaded.push(path);
+      });
+      if (uploaded.length) onChange([...(photos ?? []), ...uploaded]);
+      if (failures.length) {
+        toast.error(`${failures.length} of ${arr.length} ${arr.length === 1 ? "photo" : "photos"} couldn't be uploaded. Please try again.`);
       }
-      onChange([...(photos ?? []), ...uploaded]);
     } catch (e: any) {
       toast.error(e?.message || "Couldn't upload image");
     } finally {
@@ -1460,14 +1461,13 @@ function PhotoGrid({ label, photos, onChange, profileId, consultationId }: {
         <Label>{label}</Label>
         <Button size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy}>
           {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Camera className="mr-1 h-4 w-4" />}
-          Add photo
+          Add photos
         </Button>
       </div>
       <input
         ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        capture="environment"
         multiple
         className="hidden"
         onChange={(e) => onFiles(e.target.files)}
@@ -1503,7 +1503,7 @@ function PhotoGrid({ label, photos, onChange, profileId, consultationId }: {
         </div>
       ) : (
         <div className="rounded-lg border border-dashed bg-muted/40 p-6 text-center text-xs text-muted-foreground">
-          No photos yet. Tap "Add photo" to take or upload.
+          No photos yet. Tap "Add photos" to take one or choose several at once.
         </div>
       )}
 
