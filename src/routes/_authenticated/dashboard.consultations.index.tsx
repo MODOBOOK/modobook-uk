@@ -12,6 +12,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { consultationStage, CONSULTATION_STAGE_COUNT } from "@/lib/consultation-steps";
 
 export const Route = createFileRoute("/_authenticated/dashboard/consultations/")({
   ssr: false,
@@ -181,7 +182,7 @@ function ConsultationsPage() {
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{r.patient_name}</span>
                       <Badge variant={r.status === "completed" ? "default" : "secondary"} className="shrink-0 text-[10px]">
-                        {r.status === "completed" ? "Done" : `Step ${r.current_step}/8`}
+                        {r.status === "completed" ? "Done" : `Step ${consultationStage(r.current_step)}/${CONSULTATION_STAGE_COUNT}`}
                       </Badge>
                     </div>
                     <div className="truncate text-xs text-muted-foreground">

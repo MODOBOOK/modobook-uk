@@ -5,6 +5,7 @@ import { getConsultation } from "@/lib/consultations.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronUp, ClipboardList, ExternalLink, Loader2, FileText } from "lucide-react";
+import { consultationStage, CONSULTATION_STAGE_COUNT } from "@/lib/consultation-steps";
 
 type Props = {
   id: string;
@@ -50,7 +51,7 @@ export function ConsultationDocCard({ id, createdAt, status, currentStep }: Prop
         </span>
         <span className="flex items-center gap-2">
           <Badge variant={completed ? "default" : "secondary"} className="text-[10px]">
-            {completed ? "Completed" : `Step ${currentStep}/8`}
+            {completed ? "Completed" : `Step ${consultationStage(currentStep)}/${CONSULTATION_STAGE_COUNT}`}
           </Badge>
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </span>

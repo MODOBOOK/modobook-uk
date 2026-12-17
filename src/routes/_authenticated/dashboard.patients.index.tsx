@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useDemoGuard } from "@/hooks/use-demo-mode";
+import { consultationStage, CONSULTATION_STAGE_COUNT } from "@/lib/consultation-steps";
 
 export const Route = createFileRoute("/_authenticated/dashboard/patients/")({
   ssr: false,
@@ -673,7 +674,7 @@ function PatientDetail({ client, appts, onEdit }: { client: Client; appts: Appt[
           >
             <span className="flex items-center gap-2"><ClipboardList className="h-4 w-4 text-primary" />Consultation · {new Date(r.created_at).toLocaleDateString()}</span>
             <Badge variant={r.status === "completed" ? "default" : "secondary"} className="text-[10px]">
-              {r.status === "completed" ? "Completed" : `Step ${r.current_step}/8`}
+              {r.status === "completed" ? "Completed" : `Step ${consultationStage(r.current_step)}/${CONSULTATION_STAGE_COUNT}`}
             </Badge>
           </Link>
         ))}

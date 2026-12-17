@@ -17,12 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
   Loader2, ChevronLeft, ChevronRight, Check, Camera, X,
-  HeartPulse, ListChecks, Stethoscope, ClipboardEdit, FileSignature,
-  Images, Syringe, Receipt, ArrowLeft, Plus, Search, Download,
+  HeartPulse, Stethoscope, Syringe, Receipt, ArrowLeft, Plus, Search, Download,
+  CalendarPlus, ChevronDown,
 } from "lucide-react";
+import { CONSULTATION_STAGES, CONSULTATION_STAGE_COUNT, consultationStage, storedStepForStage, hasInvoiceRecord } from "@/lib/consultation-steps";
 import { toast } from "sonner";
 import { useDemoGuard } from "@/hooks/use-demo-mode";
 import { ClientFormsList } from "@/components/patient/ClientFormsList";
@@ -35,16 +35,8 @@ export const Route = createFileRoute("/_authenticated/dashboard/consultations/$i
   component: ConsultationWizard,
 });
 
-const STEPS = [
-  { n: 1, label: "Medical", icon: HeartPulse },
-  { n: 2, label: "Concerns", icon: ListChecks },
-  { n: 3, label: "Assessment", icon: Stethoscope },
-  { n: 4, label: "Plan", icon: ClipboardEdit },
-  { n: 5, label: "Consent", icon: FileSignature },
-  { n: 6, label: "After", icon: Images },
-  { n: 7, label: "Treatment", icon: Syringe },
-  { n: 8, label: "Invoice", icon: Receipt },
-] as const;
+const STAGE_ICONS = [Stethoscope, Syringe, HeartPulse] as const;
+const STEPS = CONSULTATION_STAGES.map((st, i) => ({ ...st, icon: STAGE_ICONS[i] ?? Stethoscope }));
 
 const MEDICAL_SECTIONS: { title: string; items: string[] }[] = [
   {
@@ -167,7 +159,7 @@ export function ConsultationWizard() {
     (async () => {
       const data: any = await get({ data: { id } });
       setC(data);
-      setStep(data.current_step ?? 1);
+      setStep(consultationStage(data.current_step));
       setLoading(false);
       // Auto-link to a patient record so the treatment plans panel is usable
       if (!data.patient_id && data.patient_name) {
@@ -215,7 +207,7 @@ export function ConsultationWizard() {
 
   const goStep = (n: number) => {
     setStep(n);
-    queueSave({ current_step: n });
+    queueSave({ current_step: storedStepForStage(n) });
   };
 
   async function complete() {
@@ -227,21 +219,27 @@ export function ConsultationWizard() {
     } finally { setSaving(false); }
   }
 
+  // An invoice already saved on an older record stays visible; it is decided
+  // once on load so the card does not vanish while it is being edited.
+  const [showInvoice, setShowInvoice] = useState(false);
+  useEffect(() => { if (c && hasInvoiceRecord(c.invoice)) setShowInvoice(true); }, [c?.id]); // eslint-disable-line
+
   if (loading || !c) {
     return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
+  const completed = c.status === "completed";
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-32">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold sm:text-2xl">{c.patient_name}</h1>
           <p className="truncate text-xs text-muted-foreground">
             {c.patient_email || "no email"} {c.patient_phone ? `· ${c.patient_phone}` : ""}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {saving ? (
             <Badge variant="secondary" className="gap-1"><Loader2 className="h-3 w-3 animate-spin" />Saving</Badge>
           ) : (
@@ -249,60 +247,102 @@ export function ConsultationWizard() {
           )}
           <Button size="sm" variant="outline" onClick={exportPdf} disabled={exporting} className="gap-1.5">
             {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">Export PDF</span>
+            Export PDF
+          </Button>
+          <Button size="sm" onClick={complete} disabled={completed || saving} className="gap-1.5">
+            <Check className="h-3.5 w-3.5" />
+            {completed ? "Completed" : "Complete"}
           </Button>
         </div>
       </div>
 
-      {/* Step pill scroller */}
-      <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex gap-2">
-          {STEPS.map((s) => {
-            const Icon = s.icon;
-            const active = step === s.n;
-            const done = step > s.n || c.status === "completed";
-            return (
-              <button
-                key={s.n}
-                onClick={() => goStep(s.n)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                  active ? "border-primary bg-primary text-primary-foreground" :
-                  done ? "border-emerald-300 bg-emerald-50 text-emerald-700" :
-                  "border-border bg-card text-muted-foreground"
-                }`}
-              >
-                <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold ${
-                  active ? "bg-primary-foreground/20" : done ? "bg-emerald-200" : "bg-muted"
-                }`}>{done && !active ? <Check className="h-3 w-3" /> : s.n}</span>
-                <Icon className="h-3.5 w-3.5" />
-                {s.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* Stage bar */}
+      <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Consultation stages">
+        {STEPS.map((s) => {
+          const Icon = s.icon;
+          const active = step === s.n;
+          const done = step > s.n || completed;
+          return (
+            <button
+              key={s.n}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => goStep(s.n)}
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-medium transition sm:text-sm ${
+                active ? "border-primary bg-primary text-primary-foreground" :
+                done ? "border-emerald-300 bg-emerald-50 text-emerald-700" :
+                "border-border bg-card text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
+                active ? "bg-primary-foreground/20" : done ? "bg-emerald-200" : "bg-muted"
+              }`}>{done && !active ? <Check className="h-3 w-3" /> : s.n}</span>
+              <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
+              <span className="truncate">{s.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <Card><CardContent className="space-y-4 p-4 sm:p-6">
-        {step === 1 && <Step1 consultationId={c.id} medical={c.medical} onChange={(v: any) => setField("medical", v)} clientId={c.patient_id} clientName={c.patient_name} clientEmail={c.patient_email} clientPhone={c.patient_phone} onLinked={(pid) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />}
-        {step === 2 && <Step2 concerns={c.concerns} onChange={(v: any) => setField("concerns", v)} />}
-        {step === 3 && <Step3 profileId={c.profile_id} consultationId={c.id} assessment={c.assessment} photos={c.before_photos} onChangeAssess={(v: any) => setField("assessment", v)} onChangePhotos={(v: any) => setField("before_photos", v)} />}
-        {step === 4 && (
-          <>
+      {step === 1 && (
+        <>
+          <SectionCard>
+            <Step1 consultationId={c.id} medical={c.medical} onChange={(v: any) => setField("medical", v)} clientId={c.patient_id} clientName={c.patient_name} clientEmail={c.patient_email} clientPhone={c.patient_phone} onLinked={(pid) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />
+          </SectionCard>
+          <SectionCard>
+            <Step2 concerns={c.concerns} onChange={(v: any) => setField("concerns", v)} />
+          </SectionCard>
+          <SectionCard>
+            <Step3 profileId={c.profile_id} consultationId={c.id} assessment={c.assessment} photos={c.before_photos} onChangeAssess={(v: any) => setField("assessment", v)} onChangePhotos={(v: any) => setField("before_photos", v)} />
+          </SectionCard>
+          <SectionCard>
             <Step4 profileId={c.profile_id} plan={c.treatment_plan} onChange={(v: any) => setField("treatment_plan", v)} />
             {c.patient_id && (
-              <div className="pt-4 border-t mt-4">
+              <div className="mt-4 border-t pt-4">
                 <TreatmentPlansPanel clientId={c.patient_id} consultationId={c.id} profileId={c.profile_id} />
               </div>
             )}
-          </>
-        )}
-        {step === 5 && <Step5 consultationId={c.id} consent={c.consent} patientName={c.patient_name} onChange={(v: any) => setField("consent", v)} onLinked={(pid: string) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />}
-        {step === 6 && <Step6 profileId={c.profile_id} consultationId={c.id} photos={c.after_photos} onChange={(v: any) => setField("after_photos", v)} />}
-        {step === 7 && <Step7 profileId={c.profile_id} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />}
-        {step === 8 && <Step8 invoice={c.invoice} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} onComplete={complete} completed={c.status === "completed"} />}
-      </CardContent></Card>
+          </SectionCard>
+          <SectionCard>
+            <Step5 consultationId={c.id} consent={c.consent} patientName={c.patient_name} onChange={(v: any) => setField("consent", v)} onLinked={(pid: string) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />
+          </SectionCard>
+        </>
+      )}
 
+      {step === 2 && (
+        <SectionCard>
+          <Step7 log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+        </SectionCard>
+      )}
 
+      {step === 3 && (
+        <>
+          <SectionCard>
+            <AftercareAdvice profileId={c.profile_id} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+          </SectionCard>
+          <SectionCard>
+            <FollowUp plan={c.treatment_plan} clientId={c.patient_id} onChange={(v: any) => setField("treatment_plan", v)} />
+          </SectionCard>
+          <SectionCard>
+            <Step6 profileId={c.profile_id} consultationId={c.id} photos={c.after_photos} onChange={(v: any) => setField("after_photos", v)} />
+          </SectionCard>
+          {showInvoice && (
+            <details className="group rounded-xl border bg-card" open>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium sm:px-6 [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2"><Receipt className="h-4 w-4 text-primary" />Invoice on this record</span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground transition group-open:rotate-180" />
+              </summary>
+              <div className="space-y-4 border-t p-4 sm:p-6">
+                <Step8 invoice={c.invoice} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} />
+              </div>
+            </details>
+          )}
+          <Button onClick={complete} disabled={completed || saving} className="h-11 w-full">
+            {completed ? <><Check className="mr-2 h-4 w-4" />Completed</> : "Complete consultation"}
+          </Button>
+        </>
+      )}
 
       {/* Sticky nav */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-3 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6">
@@ -310,14 +350,14 @@ export function ConsultationWizard() {
           <Button variant="outline" size="sm" disabled={step === 1} onClick={() => goStep(step - 1)}>
             <ChevronLeft className="mr-1 h-4 w-4" />Back
           </Button>
-          <span className="text-xs text-muted-foreground">Step {step} of 8</span>
-          {step < 8 ? (
+          <span className="text-xs text-muted-foreground">Step {step} of {CONSULTATION_STAGE_COUNT}</span>
+          {step < CONSULTATION_STAGE_COUNT ? (
             <Button size="sm" onClick={() => goStep(step + 1)}>
               Next<ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           ) : (
-            <Button size="sm" onClick={complete} disabled={c.status === "completed"}>
-              {c.status === "completed" ? "Completed" : "Finish"}
+            <Button size="sm" onClick={complete} disabled={completed || saving}>
+              {completed ? "Completed" : "Finish"}
             </Button>
           )}
         </div>
@@ -374,7 +414,7 @@ function Step1({ consultationId, medical, onChange, clientId, clientName, client
 
   return (
     <div className="space-y-4">
-      <Header n={1} title="Medical history" subtitle="Tick anything that applies, or send a full form for the patient to complete at home." />
+      <Header title="Medical history" subtitle="Tick anything that applies, or send a full form for the patient to complete at home." />
 
       {clientId ? (
         <div className="rounded-lg border bg-muted/30 p-3">
@@ -441,7 +481,7 @@ function Step2({ concerns, onChange }: { concerns: any; onChange: (v: any) => vo
   };
   return (
     <div className="space-y-4">
-      <Header n={2} title="Concerns" subtitle="What is the patient looking to address?" />
+      <Header title="Concerns" subtitle="What is the patient looking to address?" />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {CONCERN_OPTIONS.map((c) => (
           <button
@@ -467,7 +507,7 @@ function Step2({ concerns, onChange }: { concerns: any; onChange: (v: any) => vo
 function Step3({ profileId, consultationId, assessment, photos, onChangeAssess, onChangePhotos }: any) {
   return (
     <div className="space-y-4">
-      <Header n={3} title="Assessment" subtitle="Clinical notes and before photos." />
+      <Header title="Assessment" subtitle="Clinical notes and before photos." />
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label>Clinical assessment</Label>
@@ -490,7 +530,7 @@ function Step3({ profileId, consultationId, assessment, photos, onChangeAssess, 
 function Step4({ profileId, plan, onChange }: any) {
   return (
     <div className="space-y-4">
-      <Header n={4} title="Treatment plan" subtitle="What you recommend." />
+      <Header title="Treatment plan" subtitle="What you recommend." />
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label>Recommended treatments & plan</Label>
@@ -504,15 +544,9 @@ function Step4({ profileId, plan, onChange }: any) {
         <Textarea rows={8} value={plan?.text ?? ""} onChange={(e) => onChange({ ...plan, text: e.target.value })} placeholder="e.g. Botox – 3 areas (forehead, glabella, crow's feet) – 50 units total. Review in 2 weeks." />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label>Estimated price (£)</Label>
-          <Input type="number" inputMode="decimal" value={plan?.price ?? ""} onChange={(e) => onChange({ ...plan, price: e.target.value })} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Follow-up in (weeks)</Label>
-          <Input type="number" inputMode="numeric" value={plan?.followup_weeks ?? ""} onChange={(e) => onChange({ ...plan, followup_weeks: e.target.value })} />
-        </div>
+      <div className="space-y-1.5 sm:max-w-xs">
+        <Label>Estimated price (£)</Label>
+        <Input type="number" inputMode="decimal" value={plan?.price ?? ""} onChange={(e) => onChange({ ...plan, price: e.target.value })} />
       </div>
 
       <FaceMapAnnotator
@@ -552,7 +586,7 @@ function Step5({ consultationId, consent, patientName, onChange, onLinked }: any
   ];
   return (
     <div className="space-y-4">
-      <Header n={5} title="Treatment consent" subtitle="Patient signs to confirm understanding." />
+      <Header title="Treatment consent" subtitle="Patient signs to confirm understanding." />
 
       <ConsentTemplatesAttach
         selectedIds={attachedIds}
@@ -741,13 +775,13 @@ function ConsentTemplatesAttach({
 function Step6({ profileId, consultationId, photos, onChange }: any) {
   return (
     <div className="space-y-4">
-      <Header n={6} title="After photos" subtitle="Capture results right after treatment." />
+      <Header title="After photos" subtitle="Capture results right after treatment." />
       <PhotoGrid label="After photos" photos={photos ?? []} onChange={onChange} profileId={profileId} consultationId={consultationId} />
     </div>
   );
 }
 
-function Step7({ profileId, log, onChange }: any) {
+function Step7({ log, onChange }: any) {
   const products: LogProduct[] = log?.products ?? [];
   const update = (i: number, v: LogProduct) => {
     const next = products.slice(); next[i] = v;
@@ -764,7 +798,7 @@ function Step7({ profileId, log, onChange }: any) {
 
   return (
     <div className="space-y-4">
-      <Header n={7} title="Treatment performed" subtitle="Record products used, face mapping, and dosing." />
+      <Header title="Treatment performed" subtitle="Record products used, face mapping, and dosing." />
 
       {products.length === 0 && (
         <div className="rounded-lg border border-dashed bg-muted/40 p-6 text-center text-xs text-muted-foreground">
@@ -796,9 +830,14 @@ function Step7({ profileId, log, onChange }: any) {
         value={log?.face_map}
         onChange={(v) => onChange({ ...log, face_map: v })}
       />
+    </div>
+  );
+}
 
-      <Separator />
-
+function AftercareAdvice({ profileId, log, onChange }: any) {
+  return (
+    <div className="space-y-4">
+      <Header title="Aftercare advice" subtitle="What you told the patient to do after treatment." />
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label>Aftercare advice given</Label>
@@ -809,9 +848,34 @@ function Step7({ profileId, log, onChange }: any) {
             onInsert={(text) => onChange({ ...log, aftercare: appendTemplate(log?.aftercare ?? "", text) })}
           />
         </div>
-        <Textarea rows={4} value={log?.aftercare ?? ""} onChange={(e) => onChange({ ...log, aftercare: e.target.value })} />
+        <Textarea rows={5} value={log?.aftercare ?? ""} onChange={(e) => onChange({ ...log, aftercare: e.target.value })} placeholder="e.g. Avoid exercise, alcohol and heat for 24 hours…" />
       </div>
+    </div>
+  );
+}
 
+function FollowUp({ plan, clientId, onChange }: any) {
+  const weeks = Number(plan?.followup_weeks);
+  const date = Number.isFinite(weeks) && weeks > 0
+    ? new Date(Date.now() + weeks * 7 * 86400000).toISOString().slice(0, 10)
+    : null;
+  return (
+    <div className="space-y-4">
+      <Header title="Follow-up" subtitle="When the patient should come back." />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_auto] sm:items-end">
+        <div className="space-y-1.5">
+          <Label>Follow-up in (weeks)</Label>
+          <Input type="number" inputMode="numeric" value={plan?.followup_weeks ?? ""} onChange={(e) => onChange({ ...plan, followup_weeks: e.target.value })} />
+        </div>
+        <Button asChild variant="outline" className="h-11 sm:h-9">
+          <Link
+            to="/dashboard/new-appointment"
+            search={{ ...(clientId ? { clientId } : {}), ...(date ? { date } : {}) }}
+          >
+            <CalendarPlus className="mr-2 h-4 w-4" />Book follow-up
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }
@@ -819,7 +883,7 @@ function Step7({ profileId, log, onChange }: any) {
 
 type InvLine = { description: string; qty: number; unitPrice: number };
 
-function Step8({ invoice, email, patientName, consultationId, onChange, onComplete, completed }: any) {
+function Step8({ invoice, email, patientName, consultationId, onChange }: any) {
   const createLink = useServerFn(createPaymentLink);
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -1029,7 +1093,7 @@ function Step8({ invoice, email, patientName, consultationId, onChange, onComple
 
   return (
     <div className="space-y-4">
-      <Header n={8} title="Invoice & payment" subtitle="Add line items, generate a Stripe link, download or email the branded invoice." />
+      <Header title="Invoice & payment" subtitle="Add line items, generate a Stripe link, download or email the branded invoice." />
 
       <div className="space-y-2 rounded-lg border bg-card p-3">
         <div className="flex items-center justify-between">
@@ -1108,20 +1172,19 @@ function Step8({ invoice, email, patientName, consultationId, onChange, onComple
         </Button>
         {invoice?.status && <Badge variant="secondary" className="ml-auto">{invoice.status}</Badge>}
       </div>
-      <Separator />
-      <Button onClick={onComplete} disabled={completed} className="w-full">
-        {completed ? <><Check className="mr-2 h-4 w-4" />Completed</> : "Complete consultation"}
-      </Button>
     </div>
   );
 }
 
 /* ---------- Shared ---------- */
 
-function Header({ n, title, subtitle }: { n: number; title: string; subtitle: string }) {
+function SectionCard({ children }: { children: React.ReactNode }) {
+  return <Card><CardContent className="space-y-4 p-4 sm:p-6">{children}</CardContent></Card>;
+}
+
+function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div>
-      <div className="text-xs font-semibold uppercase tracking-wider text-primary">Step {n}</div>
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="text-sm text-muted-foreground">{subtitle}</p>
     </div>
