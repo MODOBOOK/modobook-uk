@@ -55,4 +55,3 @@
 - System note-template visibility is stored on profiles, changed only by the clinic owner, and applied through visibleNoteTemplates in every shared picker; custom templates stay visible. Why: the clinic's saved choice must agree across patient notes and consultations.
 - Reminders and delayed confirmation texts send per visit via groupVisits. Why: one message, first time only.
 - Campaign emails are fed to the queue via campaign-batching.ts, never bulk-queued. Why: queued emails expire.
-- Consultation stages are read and saved through src/lib/consultation-steps.ts, storing the legacy step number for each stage. Why: older eight-step records share the same column and must open on the right stage.
