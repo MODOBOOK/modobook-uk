@@ -1,5 +1,7 @@
 import { pgq } from "./pgrst-quote";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { pickBookedVisit } from "./consultation-booked";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function __activeProfileId(supabase: any, userId: string) {
@@ -141,6 +143,56 @@ export const saveConsultationConsentToProfile = createServerFn({ method: "POST" 
     if (!pid) throw new Error("No profile");
     const { syncConsultationConsent } = await import("@/lib/consultation-consent.server");
     return await syncConsultationConsent(supabase, pid, data.id);
+  });
+
+// The treatments the patient is booked for, used to start the consultation's
+// "Products used" list. Read-only and limited to the caller's own clinic.
+export const getBookedTreatmentsForConsultation = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const pid = await getProfileId(supabase, userId);
+    if (!pid) return null;
+    const { data: cons } = await supabase
+      .from("consultations")
+      .select("patient_name, patient_email, created_at")
+      .eq("id", data.id)
+      .eq("profile_id", pid)
+      .maybeSingle();
+    if (!cons) return null;
+    const escapeLike = (v: string) => v.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const email = (cons.patient_email ?? "").trim();
+    const name = (cons.patient_name ?? "").trim();
+    if (!email && !name) return null;
+    let q = supabase
+      .from("appointments")
+      .select("id, scheduled_date, start_time, treatment_name_snapshot, treatment_price_snapshot, status, payment_hold_expires_at")
+      .eq("profile_id", pid)
+      .not("status", "in", "(cancelled,no_show)")
+      .order("scheduled_date", { ascending: false })
+      .order("id", { ascending: true })
+      .limit(300);
+    q = email ? q.ilike("patient_email", escapeLike(email)) : q.ilike("patient_name", escapeLike(name));
+    const { data: rows, error } = await q;
+    if (error) throw error;
+    const now = Date.now();
+    // A booking whose unpaid checkout hold has run out never happened.
+    const live = (rows ?? []).filter(
+      (a) => !(a.status === "pending" && a.payment_hold_expires_at && new Date(a.payment_hold_expires_at).getTime() < now),
+    );
+    const londonDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+    return pickBookedVisit(
+      live.map((a) => ({
+        id: a.id,
+        scheduled_date: String(a.scheduled_date),
+        start_time: a.start_time,
+        treatment_name_snapshot: a.treatment_name_snapshot,
+        treatment_price_snapshot: a.treatment_price_snapshot,
+      })),
+      londonDay(new Date(cons.created_at)),
+      londonDay(new Date()),
+    );
   });
 
 // Same, for the medical history captured in the consultation.

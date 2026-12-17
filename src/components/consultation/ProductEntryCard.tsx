@@ -22,6 +22,8 @@ export type LogProduct = {
   quantity?: string;
   purpose?: string;
   comments?: string;
+  /** Set when the entry was loaded from the patient's booking. */
+  appointment_id?: string;
 };
 
 const TREATMENTS_BY_CATEGORY: Record<string, string[]> = {
@@ -53,7 +55,13 @@ export function ProductEntryCard({
     () => (value.category ? getProductsForCategory(value.category) : []),
     [value.category, productListVersion],
   );
-  const treatments = value.category ? TREATMENTS_BY_CATEGORY[value.category] ?? [] : [];
+  const standardTreatments = value.category ? TREATMENTS_BY_CATEGORY[value.category] ?? [] : [];
+  // A treatment loaded from the booking uses the clinic's own name, so it is
+  // offered alongside the standard choices rather than dropped.
+  const treatments = value.treatment && !standardTreatments.includes(value.treatment)
+    ? [value.treatment, ...standardTreatments]
+    : standardTreatments;
+  const isStandardTreatment = (t?: string) => !!t && Object.values(TREATMENTS_BY_CATEGORY).some((list) => list.includes(t));
 
   useEffect(() => {
     if (value.category && value.treatment && !treatments.includes(value.treatment)) {
@@ -75,13 +83,13 @@ export function ProductEntryCard({
     <Card>
       <CardContent className="space-y-3 p-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-muted-foreground">Treatment {index + 1}</span>
+          <span className="text-xs font-semibold text-muted-foreground">Treatment {index + 1}{value.appointment_id ? " · from booking" : ""}</span>
           <Button size="icon" variant="ghost" onClick={onRemove}><X className="h-4 w-4" /></Button>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <Field label="Treatment Type">
-            <Select value={value.category ?? ""} onValueChange={(v) => onChange({ ...value, category: v, treatment: "", product: "" })}>
+            <Select value={value.category ?? ""} onValueChange={(v) => onChange({ ...value, category: v, treatment: isStandardTreatment(value.treatment) ? "" : value.treatment ?? "", product: "" })}>
               <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
               <SelectContent>
                 {AESTHETIC_PRODUCTS.map((c) => (
@@ -94,7 +102,7 @@ export function ProductEntryCard({
             <Select
               value={value.treatment ?? ""}
               onValueChange={(v) => onChange({ ...value, treatment: v })}
-              disabled={!value.category}
+              disabled={!value.category && !value.treatment}
             >
               <SelectTrigger><SelectValue placeholder={value.category ? "Select…" : "Choose type first"} /></SelectTrigger>
               <SelectContent>

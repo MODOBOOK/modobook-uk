@@ -188,9 +188,9 @@ export async function generateConsultationPdf({ clinic, consultation }: Consulta
       doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(30);
       for (const p of products) {
         ensureSpace(16);
-        const label = [p.name, p.strength, p.batch ? `batch ${p.batch}` : null].filter(Boolean).join(" · ") || "—";
+        const label = [p.name ?? p.product, p.strength, p.batch ? `batch ${p.batch}` : null].filter(Boolean).join(" · ") || "—";
         doc.text(doc.splitTextToSize(label, 180), M + 8, y);
-        doc.text(String(p.area ?? "—"), M + 200, y);
+        doc.text(doc.splitTextToSize(String(p.area ?? p.treatment ?? "—"), 150), M + 200, y);
         doc.text(String(p.quantity ?? "1"), W - M - 120, y, { align: "right" });
         const price = Number(p.price ?? 0);
         doc.text(price ? `£${price.toFixed(2)}` : "—", W - M - 10, y, { align: "right" });

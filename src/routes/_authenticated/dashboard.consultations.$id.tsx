@@ -2,7 +2,7 @@ import { useFeesAbsorbed } from "@/lib/use-link-fee";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo, type ComponentType, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getConsultation, updateConsultation, ensureConsultationPatient, saveConsultationMedicalToProfile, saveConsultationConsentToProfile } from "@/lib/consultations.functions";
+import { getConsultation, updateConsultation, ensureConsultationPatient, getBookedTreatmentsForConsultation, saveConsultationMedicalToProfile, saveConsultationConsentToProfile } from "@/lib/consultations.functions";
 import { getMyProfile } from "@/lib/profiles.functions";
 import { NONE_OF_THE_ABOVE, flaggedCount, noneCount, noneKey, toggleMedicalAnswer } from "@/lib/consultation-medical-answers";
 import { TreatmentPlansPanel } from "@/components/TreatmentPlansPanel";
@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { CONSULTATION_STAGES, CONSULTATION_STAGE_COUNT, consultationStage, storedStepForStage, hasInvoiceRecord } from "@/lib/consultation-steps";
 import { toast } from "sonner";
+import { bookedNotLogged, bookedToProduct, loadsAutomatically, type BookedVisit } from "@/lib/consultation-booked";
 import { uploadFileBatch } from "@/lib/upload-file-batch";
 import { useDemoGuard } from "@/hooks/use-demo-mode";
 import { ClientFormsList } from "@/components/patient/ClientFormsList";
@@ -118,6 +119,7 @@ export function ConsultationWizard() {
   const get = useServerFn(getConsultation);
   const update = useServerFn(updateConsultation);
   const ensurePatient = useServerFn(ensureConsultationPatient);
+  const fetchBooked = useServerFn(getBookedTreatmentsForConsultation);
   const fetchProfile = useServerFn(getMyProfile);
   const [exporting, setExporting] = useState(false);
 
@@ -151,6 +153,9 @@ export function ConsultationWizard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [c, setC] = useState<any>(null);
+  const cRef = useRef<any>(null);
+  cRef.current = c;
+  const [booked, setBooked] = useState<BookedVisit | null>(null);
   const [step, setStep] = useState(1);
   const dirtyRef = useRef<Record<string, any> | null>(null);
   const lastSentRef = useRef<Record<string, string>>({});
@@ -168,6 +173,20 @@ export function ConsultationWizard() {
           const res: any = await ensurePatient({ data: { id } });
           if (res?.patient_id) setC((prev: any) => prev ? ({ ...prev, patient_id: res.patient_id }) : prev);
         } catch { /* ignore */ }
+      }
+      // Start "Products used" from the treatment the patient is booked for.
+      // A finished consultation is left exactly as it was saved.
+      if (data.status !== "completed") {
+        try {
+          const visit = (await fetchBooked({ data: { id } })) as BookedVisit | null;
+          if (!visit?.items.length) return;
+          setBooked(visit);
+          const log = cRef.current?.treatment_log ?? data.treatment_log ?? {};
+          const none = !Array.isArray(log.products) || log.products.length === 0;
+          if (none && !log.booked_loaded && loadsAutomatically(visit.basis)) {
+            setField("treatment_log", { ...log, products: visit.items.map(bookedToProduct), booked_loaded: true });
+          }
+        } catch { /* the list can still be filled in by hand */ }
       }
     })();
   }, [id]); // eslint-disable-line
@@ -343,7 +362,7 @@ export function ConsultationWizard() {
       {step === 2 && (
         <>
           <Section {...sectionProps("products")} icon={Syringe} title="Products used" subtitle="Product, batch, expiry and dose" status={status.products} onContinue={() => continueTo("products", "map")}>
-            <Step7 part="products" log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+            <Step7 part="products" booked={completed ? null : booked} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
           </Section>
           <Section {...sectionProps("map")} icon={MapPin} title="Face map" subtitle="Mark where treatment was given" status={status.map} continueLabel="Continue to Aftercare" onContinue={() => continueToStage(3)}>
             <Step7 part="map" log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
@@ -815,7 +834,7 @@ function Step6({ profileId, consultationId, photos, onChange }: any) {
   );
 }
 
-function Step7({ log, onChange, part }: any) {
+function Step7({ log, onChange, part, booked }: any) {
   const products: LogProduct[] = log?.products ?? [];
   const update = (i: number, v: LogProduct) => {
     const next = products.slice(); next[i] = v;
@@ -823,6 +842,14 @@ function Step7({ log, onChange, part }: any) {
   };
   const add = () => onChange({ ...log, products: [...products, { quantity: "1" }] });
   const remove = (i: number) => onChange({ ...log, products: products.filter((_, j) => j !== i) });
+  const visit = (booked ?? null) as BookedVisit | null;
+  const toLoad = visit ? bookedNotLogged(visit.items, products) : [];
+  const addBooked = () => onChange({ ...log, products: [...products, ...toLoad.map(bookedToProduct)], booked_loaded: true });
+  const bookedWhen = visit
+    ? visit.basis === "today"
+      ? "Booked today"
+      : `${visit.basis === "upcoming" ? "Booked for" : "Booked on"} ${new Date(`${visit.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`
+    : "";
 
   const total = products.reduce((sum, p) => {
     const price = Number(p.price ?? 0);
@@ -835,6 +862,24 @@ function Step7({ log, onChange, part }: any) {
       <Header title="Treatment performed" subtitle="Record products used, face mapping, and dosing." />
 
       {part !== "map" && (<>
+      {toLoad.length > 0 && (
+        <div data-testid="booked-treatments" className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-sm">
+            <p className="text-xs font-medium text-muted-foreground">{bookedWhen}</p>
+            <ul className="mt-1 space-y-0.5">
+              {toLoad.map((item) => (
+                <li key={item.appointment_id} className="flex justify-between gap-3">
+                  <span className="min-w-0 break-words">{item.name}</span>
+                  {item.price != null && <span className="shrink-0 text-muted-foreground">£{item.price}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Button size="sm" onClick={addBooked} className="shrink-0 max-sm:h-11">
+            <Plus className="mr-1.5 h-4 w-4" />{toLoad.length > 1 ? "Add booked treatments" : "Add booked treatment"}
+          </Button>
+        </div>
+      )}
       {products.length === 0 && (
         <div className="rounded-lg border border-dashed bg-muted/40 p-6 text-center text-xs text-muted-foreground">
           No treatments added yet. Tap "Add a treatment" to log products used.
