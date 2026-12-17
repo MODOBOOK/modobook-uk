@@ -584,6 +584,9 @@ function Step3({ consultationId, profileId, assessment, photos, onChangeAssess, 
 }
 
 function Step4({ profileId, plan, onChange }: any) {
+  // The face map now lives in the Treatment stage only. A map already marked
+  // on an older record stays here so nothing previously saved is hidden.
+  const [hadMap] = useState(() => faceMapMarks(plan?.face_map) > 0);
   return (
     <div className="space-y-4">
       <Header title="Treatment plan" subtitle="What you recommend." />
@@ -605,11 +608,13 @@ function Step4({ profileId, plan, onChange }: any) {
         <Input type="number" inputMode="decimal" value={plan?.price ?? ""} onChange={(e) => onChange({ ...plan, price: e.target.value })} />
       </div>
 
-      <FaceMapAnnotator
-        title="Face map — treatment plan"
-        value={plan?.face_map}
-        onChange={(v) => onChange({ ...plan, face_map: v })}
-      />
+      {hadMap && (
+        <FaceMapAnnotator
+          title="Face map saved earlier"
+          value={plan?.face_map}
+          onChange={(v) => onChange({ ...plan, face_map: v })}
+        />
+      )}
     </div>
   );
 }
