@@ -882,7 +882,10 @@ function NotesSection({ clientId, patient, profileId }: { clientId: string; pati
                    {n.heading && (
                      <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{n.heading}</div>
                    )}
-                   <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">{n.body}</div>
+                   {/* A consultation's diagram lists its own marks under the drawing. */}
+                   {!(fromConsult && n.face_map) && (
+                     <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">{n.body}</div>
+                   )}
                    {n.face_map && (
                      <FaceMapView value={n.face_map} className="mt-2 max-w-[180px]" />
                    )}

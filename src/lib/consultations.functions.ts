@@ -1,4 +1,4 @@
-import { consultationNoteParts } from "./consultation-notes";
+import { consultationNoteParts, consultationDiagram } from "./consultation-notes";
 import { pgq } from "./pgrst-quote";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -400,6 +400,21 @@ export const listConsultationNotesForClient = createServerFn({ method: "GET" })
           source: "consultation",
           heading: p.label,
           body: p.body,
+          visible_to_patient: false,
+          created_at: c.completed_at || c.updated_at || c.created_at,
+        });
+      }
+
+      // The face map drawn in the Treatment stage, once the consultation is completed.
+      const diagram = consultationDiagram(c);
+      if (diagram) {
+        out.push({
+          id: `consult:${c.id}:${diagram.label}`,
+          consultation_id: c.id,
+          source: "consultation",
+          heading: diagram.label,
+          body: diagram.body,
+          face_map: diagram.face_map,
           visible_to_patient: false,
           created_at: c.completed_at || c.updated_at || c.created_at,
         });
