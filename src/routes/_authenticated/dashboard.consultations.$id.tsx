@@ -206,6 +206,7 @@ export function ConsultationWizard() {
   };
 
   const goStep = (n: number) => {
+    setOpenSection(null);
     setStep(n);
     queueSave({ current_step: storedStepForStage(n) });
   };
@@ -224,14 +225,18 @@ export function ConsultationWizard() {
   const [showInvoice, setShowInvoice] = useState(false);
   useEffect(() => { if (c && hasInvoiceRecord(c.invoice)) setShowInvoice(true); }, [c?.id]); // eslint-disable-line
 
-  // Which sub-sections are open. The first one of each stage starts open.
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    medical: true, products: true, aftercare: true, invoice: true,
-  });
+  // Sub-sections all start closed and only one is open at a time, so the
+  // whole stage stays visible as a short list of cards.
+  const [openSection, setOpenSection] = useState<string | null>(null);
   const sectionProps = (sectionId: string) => ({
     id: sectionId,
-    open: Boolean(openSections[sectionId]),
-    onToggle: () => setOpenSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] })),
+    open: openSection === sectionId,
+    onToggle: () => {
+      const opening = openSection !== sectionId;
+      setOpenSection(opening ? sectionId : null);
+      // Closing a tall card above moves this one, so bring it back into view.
+      if (opening) scrollToTop(`section-${sectionId}`);
+    },
   });
   const scrollToTop = (elementId: string) => {
     window.setTimeout(() => {
@@ -239,7 +244,7 @@ export function ConsultationWizard() {
     }, 60);
   };
   const continueTo = (from: string, to: string) => {
-    setOpenSections((prev) => ({ ...prev, [from]: false, [to]: true }));
+    setOpenSection((current) => (current === from || current === null ? to : current));
     scrollToTop(`section-${to}`);
   };
   const continueToStage = (n: number) => {
@@ -1224,7 +1229,7 @@ function Section({ id, icon: Icon, title, subtitle, status, open, onToggle, onCo
   return (
     <section
       id={`section-${id}`}
-      className={`scroll-mt-4 overflow-hidden rounded-2xl border bg-card transition-shadow ${open ? "shadow-sm" : "hover:border-foreground/25"}`}
+      className={`scroll-mt-24 overflow-hidden rounded-2xl border bg-card transition-shadow ${open ? "shadow-sm" : "hover:border-foreground/25"}`}
     >
       <h2>
         <button
@@ -1232,7 +1237,7 @@ function Section({ id, icon: Icon, title, subtitle, status, open, onToggle, onCo
           aria-expanded={open}
           aria-controls={`section-panel-${id}`}
           onClick={onToggle}
-          className="grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left outline-hidden transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 sm:px-5"
+          className="grid min-h-14 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left outline-hidden transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 sm:px-5"
         >
           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${open ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
             <Icon className="h-4 w-4" />
