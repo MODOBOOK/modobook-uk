@@ -377,7 +377,7 @@ export function ConsultationWizard() {
             <AftercareAdvice profileId={c.profile_id} consultationId={c.id} patientEmail={c.patient_email} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
           </Section>
           <Section {...sectionProps("followup")} icon={CalendarPlus} title="Follow-up" subtitle="When the patient should come back" status={status.followup} onContinue={() => continueTo("followup", "after")}>
-            <FollowUp plan={c.treatment_plan} clientId={c.patient_id} onChange={(v: any) => setField("treatment_plan", v)} />
+            <FollowUp plan={c.treatment_plan} clientId={c.patient_id} consultationId={c.id} onChange={(v: any) => setField("treatment_plan", v)} />
           </Section>
           <Section {...sectionProps("after")} icon={Camera} title="After photos" subtitle="Results right after treatment" status={status.after} onContinue={() => continueTo("after", "invoice")}>
             <Step6 profileId={c.profile_id} consultationId={c.id} photos={c.after_photos} onChange={(v: any) => setField("after_photos", v)} />
@@ -959,7 +959,7 @@ function AftercareAdvice({ profileId, consultationId, patientEmail, log, onChang
   );
 }
 
-function FollowUp({ plan, clientId, onChange }: any) {
+function FollowUp({ plan, clientId, consultationId, onChange }: any) {
   const weeks = Number(plan?.followup_weeks);
   const date = Number.isFinite(weeks) && weeks > 0
     ? new Date(Date.now() + weeks * 7 * 86400000).toISOString().slice(0, 10)
@@ -975,7 +975,7 @@ function FollowUp({ plan, clientId, onChange }: any) {
         <Button asChild variant="outline" className="h-11 sm:h-9">
           <Link
             to="/dashboard/new-appointment"
-            search={{ ...(clientId ? { clientId } : {}), ...(date ? { date } : {}) }}
+            search={{ ...(clientId ? { clientId } : {}), ...(date ? { date } : {}), ...(consultationId ? { consultationId } : {}) }}
           >
             <CalendarPlus className="mr-2 h-4 w-4" />Book follow-up
           </Link>

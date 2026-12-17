@@ -29,10 +29,12 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/dashboard/new-appointment")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { clientId?: string; date?: string; time?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { clientId?: string; date?: string; time?: string; consultationId?: string } => ({
     clientId: typeof search.clientId === "string" ? search.clientId : undefined,
     date: typeof search.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? search.date : undefined,
     time: typeof search.time === "string" && /^\d{2}:\d{2}$/.test(search.time) ? search.time : undefined,
+    // Set when a follow-up is booked from a consultation, so booking returns there.
+    consultationId: typeof search.consultationId === "string" && /^[0-9a-f-]{36}$/i.test(search.consultationId) ? search.consultationId : undefined,
   }),
   loader: async () => {
     const profile = await getMyProfile();
@@ -128,7 +130,7 @@ function fromMin(n: number) { return `${String(Math.floor(n / 60)).padStart(2, "
 
 function NewAppointmentPage() {
   const { profile } = Route.useLoaderData();
-  const { clientId: preselectClientId, date: prefillDate, time: prefillTime } = Route.useSearch();
+  const { clientId: preselectClientId, date: prefillDate, time: prefillTime, consultationId: returnConsultationId } = Route.useSearch();
   const prefillTimeRef = useRef<string | undefined>(prefillTime);
   const navigate = useNavigate();
   const [treatments, setTreatments] = useState<Treatment[]>([]);
@@ -670,7 +672,8 @@ function NewAppointmentPage() {
       if (copyText && navigator.clipboard) {
         navigator.clipboard.writeText(copyText).catch(() => { /* clipboard blocked — booking already saved */ });
       }
-      navigate({ to: "/dashboard/bookings" });
+      if (returnConsultationId) navigate({ to: "/dashboard/consultations/$id", params: { id: returnConsultationId } });
+      else navigate({ to: "/dashboard/bookings" });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed");
     } finally {
