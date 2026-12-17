@@ -335,6 +335,7 @@ export function ClientFormsList({
   compact = false,
   includeConsents = false,
   openConsentSendKey = 0,
+  latestOnly = false,
 }: {
   client: { id: string; full_name: string; email?: string | null; phone?: string | null };
   clinicName?: string;
@@ -342,8 +343,11 @@ export function ClientFormsList({
   compact?: boolean;
   includeConsents?: boolean;
   openConsentSendKey?: number;
+  /** Show only the newest form, with the earlier ones behind a toggle. */
+  latestOnly?: boolean;
 }) {
   const list = useServerFn(listFormsForClient);
+  const [showEarlier, setShowEarlier] = useState(false);
   const resend = useServerFn(resendFormToClient);
   const removeForm = useServerFn(deleteFormSubmission);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -395,12 +399,15 @@ export function ClientFormsList({
     });
   }
 
+  const earlierCount = latestOnly ? Math.max(rows.length - 1, 0) : 0;
+  const visibleRows = latestOnly && !showEarlier ? rows.slice(0, 1) : rows;
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <FileText className="h-4 w-4 text-primary" />Medical forms
-          {rows.length > 0 && <Badge variant="secondary" className="text-[10px]">{rows.length}</Badge>}
+          <FileText className="h-4 w-4 text-primary" />{latestOnly ? "Latest medical form" : "Medical forms"}
+          {!latestOnly && rows.length > 0 && <Badge variant="secondary" className="text-[10px]">{rows.length}</Badge>}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" onClick={() => setSendOpen(true)}>
@@ -417,7 +424,7 @@ export function ClientFormsList({
         </div>
       ) : (
         <div className="space-y-1.5">
-          {rows.map((r) => {
+          {visibleRows.map((r) => {
             const done = r.status === "submitted";
             const isOpen = expanded.has(r.id);
             return (
@@ -469,6 +476,19 @@ export function ClientFormsList({
               </Collapsible>
             );
           })}
+          {earlierCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowEarlier((v) => !v)}
+              aria-expanded={showEarlier}
+              className="flex w-full items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+            >
+              {showEarlier
+                ? "Hide earlier forms"
+                : `Show ${earlierCount} earlier ${earlierCount === 1 ? "form" : "forms"}`}
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showEarlier ? "rotate-180" : ""}`} />
+            </button>
+          )}
         </div>
       )}
 

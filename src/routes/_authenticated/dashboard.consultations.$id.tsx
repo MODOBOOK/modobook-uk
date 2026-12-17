@@ -449,6 +449,7 @@ function Step1({ consultationId, medical, onChange, clientId, clientName, client
           <ClientFormsList
             client={{ id: clientId, full_name: clientName ?? "", email: clientEmail ?? undefined, phone: clientPhone ?? undefined }}
             compact
+            latestOnly
           />
         </div>
       ) : (
