@@ -32,6 +32,8 @@ export function hasInvoiceRecord(invoice: unknown): boolean {
   if (Number(inv["amount"] ?? 0) > 0) return true;
   if (inv["payment_link"] || inv["status"] || inv["paid_at"]) return true;
   if (typeof inv["notes"] === "string" && inv["notes"].trim()) return true;
+  if (typeof inv["email"] === "string" && inv["email"].trim()) return true;
+  if (inv["include_fees"] === false) return true;
   const items = inv["items"];
   if (Array.isArray(items)) {
     return items.some((it) => {

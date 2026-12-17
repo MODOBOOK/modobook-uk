@@ -24,4 +24,8 @@ test("an existing invoice stays visible, an empty one does not", () => {
   assert.equal(hasInvoiceRecord({ amount: 120 }), true);
   assert.equal(hasInvoiceRecord({ items: [{ description: "Lips 1ml", qty: 1, unitPrice: 0 }] }), true);
   assert.equal(hasInvoiceRecord({ payment_link: "https://pay.example/abc" }), true);
+  assert.equal(hasInvoiceRecord({ email: "patient@example.com" }), true);
+  assert.equal(hasInvoiceRecord({ email: "   " }), false);
+  assert.equal(hasInvoiceRecord({ include_fees: false }), true);
+  assert.equal(hasInvoiceRecord({ include_fees: true }), false);
 });
