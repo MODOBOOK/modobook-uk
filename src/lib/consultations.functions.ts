@@ -1,3 +1,4 @@
+import { consultationNoteParts } from "./consultation-notes";
 import { pgq } from "./pgrst-quote";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -318,31 +319,9 @@ export const listConsultationNotesForClient = createServerFn({ method: "GET" })
       .limit(100);
     if (error) throw error;
 
-    const text = (v: any): string => {
-      if (!v) return "";
-      if (typeof v === "string") return v.trim();
-      if (typeof v === "object" && typeof v.notes === "string") return v.notes.trim();
-      return "";
-    };
-
     const out: any[] = [];
     for (const c of (rows as any[]) ?? []) {
-      const parts: { label: string; body: string }[] = [
-        { label: "Medical history notes", body: text(c.medical) },
-        { label: "Patient concerns", body: text(c.concerns) },
-        { label: "Clinical assessment", body: text(c.assessment) },
-        { label: "Treatment plan", body: text(c.treatment_plan) },
-        { label: "Treatment log", body: text(c.treatment_log) },
-        { label: "Consultation notes", body: text(c.notes) },
-      ].filter((p) => p.body);
-
-      const products = (c.treatment_log as any)?.products;
-      if (Array.isArray(products) && products.length) {
-        const lines = products
-          .map((p: any) => [p.treatment, p.product || p.name, p.area, p.quantity ? `x${p.quantity}` : null].filter(Boolean).join(" · "))
-          .filter(Boolean);
-        if (lines.length) parts.push({ label: "Products used", body: lines.join("\n") });
-      }
+      const parts = consultationNoteParts(c);
 
       for (const p of parts) {
         out.push({
