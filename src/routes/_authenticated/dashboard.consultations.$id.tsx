@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback, us
 import { useServerFn } from "@tanstack/react-start";
 import { getConsultation, updateConsultation, ensureConsultationPatient, saveConsultationMedicalToProfile, saveConsultationConsentToProfile } from "@/lib/consultations.functions";
 import { getMyProfile } from "@/lib/profiles.functions";
+import { NONE_OF_THE_ABOVE, flaggedCount, noneCount, noneKey, toggleMedicalAnswer } from "@/lib/consultation-medical-answers";
 import { TreatmentPlansPanel } from "@/components/TreatmentPlansPanel";
 import { createPaymentLink } from "@/lib/payment-links.functions";
 import { generateConsultationPdf } from "@/lib/consultation-pdf";
@@ -412,7 +413,8 @@ function Step1({ consultationId, medical, onChange, clientId, clientName, client
   const [savingForm, setSavingForm] = useState(false);
   const answers = medical?.answers ?? {};
   const notes = medical?.notes ?? "";
-  const toggle = (q: string, v: boolean) => onChange({ ...medical, answers: { ...answers, [q]: v } });
+  const toggle = (section: { title: string; items: string[] }, q: string, v: boolean) =>
+    onChange({ ...medical, answers: toggleMedicalAnswer(answers, section, q, v) });
 
   async function linkNow() {
     setLinking(true);
@@ -471,10 +473,18 @@ function Step1({ consultationId, medical, onChange, clientId, clientName, client
             <div className="grid gap-1.5 p-2 sm:grid-cols-2">
               {section.items.map((q: string) => (
                 <label key={q} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50 active:bg-muted">
-                  <Checkbox checked={!!answers[q]} onCheckedChange={(v) => toggle(q, !!v)} />
+                  <Checkbox checked={!!answers[q]} onCheckedChange={(v) => toggle(section, q, !!v)} />
                   <span>{q}</span>
                 </label>
               ))}
+              <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted/50 active:bg-muted sm:col-span-2">
+                <Checkbox
+                  aria-label={`${section.title}: ${NONE_OF_THE_ABOVE}`}
+                  checked={!!answers[noneKey(section.title)]}
+                  onCheckedChange={(v) => toggle(section, noneKey(section.title), !!v)}
+                />
+                <span>{NONE_OF_THE_ABOVE}</span>
+              </label>
             </div>
           </div>
         ))}
@@ -1292,7 +1302,8 @@ function sectionStatuses(c: any) {
   const todo = (label: string): SectionStatus => ({ label, done: false });
   const done = (label: string): SectionStatus => ({ label, done: true });
 
-  const flagged = Object.values(c.medical?.answers ?? {}).filter((v) => v === true).length;
+  const flagged = flaggedCount(c.medical?.answers);
+  const noneTicked = noneCount(c.medical?.answers);
   const concerns = listLength(c.concerns?.selected);
   const beforePhotos = listLength(c.before_photos);
   const assessment = [hasText(c.assessment?.notes) ? "Notes" : "", beforePhotos ? countLabel(beforePhotos, "photo") : ""].filter(Boolean);
@@ -1304,7 +1315,7 @@ function sectionStatuses(c: any) {
   const afterPhotos = listLength(c.after_photos);
 
   return {
-    medical: flagged ? done(`${flagged} flagged`) : hasText(c.medical?.notes) ? done("Notes added") : todo("Nothing flagged"),
+    medical: flagged ? done(`${flagged} flagged`) : hasText(c.medical?.notes) ? done("Notes added") : noneTicked ? done("None of the above") : todo("Nothing flagged"),
     concerns: concerns ? done(`${concerns} selected`) : hasText(c.concerns?.notes) ? done("Notes added") : todo("None selected"),
     assessment: assessment.length ? done(assessment.join(" · ")) : todo("No photos"),
     plan: hasText(plan.text) ? done("Plan added") : faceMapMarks(plan.face_map) ? done("Map marked") : todo("Not started"),
