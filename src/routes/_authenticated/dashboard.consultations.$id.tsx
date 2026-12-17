@@ -30,6 +30,8 @@ import { useDemoGuard } from "@/hooks/use-demo-mode";
 import { ClientFormsList } from "@/components/patient/ClientFormsList";
 import { ProductEntryCard, type LogProduct } from "@/components/consultation/ProductEntryCard";
 import { FaceMapAnnotator } from "@/components/consultation/FaceMapAnnotator";
+import { AftercareFormsPanel } from "@/components/consultation/AftercareFormsPanel";
+import { aftercareEmailRecord, attachedAftercareForms } from "@/lib/consultation-aftercare";
 import { ConsentSectionsView, type ConsentSection } from "@/components/ConsentSections";
 
 export const Route = createFileRoute("/_authenticated/dashboard/consultations/$id")({
@@ -376,7 +378,7 @@ export function ConsultationWizard() {
       {step === 3 && (
         <>
           <Section {...sectionProps("aftercare")} icon={HeartPulse} title="Aftercare advice" subtitle="What you told the patient to do" status={status.aftercare} onContinue={() => continueTo("aftercare", "followup")}>
-            <AftercareAdvice profileId={c.profile_id} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+            <AftercareAdvice profileId={c.profile_id} consultationId={c.id} patientEmail={c.patient_email} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
           </Section>
           <Section {...sectionProps("followup")} icon={CalendarPlus} title="Follow-up" subtitle="When the patient should come back" status={status.followup} onContinue={() => continueTo("followup", "after")}>
             <FollowUp plan={c.treatment_plan} clientId={c.patient_id} onChange={(v: any) => setField("treatment_plan", v)} />
@@ -942,7 +944,7 @@ function TreatmentNotes({ profileId, log, onChange }: any) {
   );
 }
 
-function AftercareAdvice({ profileId, log, onChange }: any) {
+function AftercareAdvice({ profileId, consultationId, patientEmail, log, onChange }: any) {
   return (
     <div className="space-y-4">
       <Header title="Aftercare advice" subtitle="What you told the patient to do after treatment." />
@@ -958,6 +960,7 @@ function AftercareAdvice({ profileId, log, onChange }: any) {
         </div>
         <Textarea rows={5} value={log?.aftercare ?? ""} onChange={(e) => onChange({ ...log, aftercare: e.target.value })} placeholder="e.g. Avoid exercise, alcohol and heat for 24 hours…" />
       </div>
+      <AftercareFormsPanel consultationId={consultationId} patientEmail={patientEmail} log={log} onChange={onChange} />
     </div>
   );
 }
@@ -1383,6 +1386,7 @@ function sectionStatuses(c: any) {
   const marks = faceMapMarks(c.treatment_log?.face_map);
   const weeks = Number(plan.followup_weeks);
   const afterPhotos = listLength(c.after_photos);
+  const aftercareForms = attachedAftercareForms(c.treatment_log).length;
 
   return {
     medical: flagged ? done(`${flagged} flagged`) : hasText(c.medical?.notes) ? done("Notes added") : noneTicked ? done("None of the above") : todo("Nothing flagged"),
@@ -1393,7 +1397,9 @@ function sectionStatuses(c: any) {
     products: products ? done(`${products} logged`) : todo("None logged"),
     map: marks ? done(countLabel(marks, "mark")) : todo("Not marked"),
     notes: hasText(c.treatment_log?.notes) ? done("Notes added") : todo("No notes"),
-    aftercare: hasText(c.treatment_log?.aftercare) ? done("Recorded") : todo("Not recorded"),
+    aftercare: aftercareEmailRecord(c.treatment_log) ? done("Emailed")
+      : aftercareForms ? done(countLabel(aftercareForms, "form"))
+      : hasText(c.treatment_log?.aftercare) ? done("Recorded") : todo("Not recorded"),
     followup: Number.isFinite(weeks) && weeks > 0 ? done(`In ${countLabel(weeks, "week")}`) : todo("Not set"),
     after: afterPhotos ? done(countLabel(afterPhotos, "photo")) : todo("No photos"),
   } satisfies Record<string, SectionStatus>;

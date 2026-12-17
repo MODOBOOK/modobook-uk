@@ -174,7 +174,11 @@ export async function generateConsultationPdf({ clinic, consultation }: Consulta
   const log = consultation?.treatment_log ?? {};
   const products: any[] = log?.products ?? [];
   const treatmentNotes = typeof log?.notes === "string" ? log.notes.trim() : "";
-  if (products.length || log?.aftercare || treatmentNotes) {
+  const aftercareForms: string[] = (Array.isArray(log?.aftercare_forms) ? log.aftercare_forms : [])
+    .map((f: any) => (typeof f?.name === "string" ? f.name.trim() : ""))
+    .filter(Boolean);
+  const aftercareEmail = log?.aftercare_email;
+  if (products.length || log?.aftercare || treatmentNotes || aftercareForms.length) {
     sectionTitle("Treatment performed");
     if (products.length) {
       // simple table
@@ -206,6 +210,10 @@ export async function generateConsultationPdf({ clinic, consultation }: Consulta
     }
     if (treatmentNotes) { paragraph(`Treatment notes: ${treatmentNotes}`); y += 4; }
     if (log?.aftercare) { paragraph(`Aftercare advice: ${log.aftercare}`); }
+    if (aftercareForms.length) { paragraph(`Aftercare forms given: ${aftercareForms.join(", ")}`); }
+    if (typeof aftercareEmail?.sent_at === "string" && typeof aftercareEmail?.to === "string") {
+      paragraph(`Aftercare emailed to ${aftercareEmail.to} on ${new Date(aftercareEmail.sent_at).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "medium", timeStyle: "short" })}`);
+    }
   }
 
   // ===== After photos =====

@@ -275,8 +275,15 @@ function TreatmentLogSummary({ data }: { data: any }) {
             </li>
           ))}
         </ul>
-      ) : data.notes ? null : <Empty />}
+      ) : data.notes || (Array.isArray(data.aftercare_forms) && data.aftercare_forms.length > 0) ? null : <Empty />}
       {data.notes && <p className="whitespace-pre-wrap">{data.notes}</p>}
+      {Array.isArray(data.aftercare_forms) && data.aftercare_forms.length > 0 && (
+        <p>
+          <strong>Aftercare forms given:</strong>{" "}
+          {data.aftercare_forms.map((f: any) => f?.name).filter(Boolean).join(", ")}
+          {data.aftercare_email?.sent_at && <> · emailed {new Date(data.aftercare_email.sent_at).toLocaleDateString("en-GB")}</>}
+        </p>
+      )}
     </>
   );
 }

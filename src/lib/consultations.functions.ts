@@ -3,6 +3,7 @@ import { pgq } from "./pgrst-quote";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { pickBookedVisit } from "./consultation-booked";
+import { aftercareEmailBody } from "./consultation-aftercare";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function __activeProfileId(supabase: any, userId: string) {
@@ -194,6 +195,71 @@ export const getBookedTreatmentsForConsultation = createServerFn({ method: "GET"
       londonDay(new Date(cons.created_at)),
       londonDay(new Date()),
     );
+  });
+
+// Emails the consultation's aftercare (written advice plus attached forms) to
+// the patient. The recipient is always the email saved on the consultation,
+// never an address chosen by the caller.
+export const emailConsultationAftercare = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        advice: z.string().max(10000),
+        forms: z.array(z.object({ name: z.string().max(200), body: z.string().max(30000) })).max(10),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const pid = await getProfileId(supabase, userId);
+    if (!pid) throw new Error("No profile");
+    const { data: cons } = await supabase
+      .from("consultations")
+      .select("id, patient_name, patient_email")
+      .eq("id", data.id)
+      .eq("profile_id", pid)
+      .maybeSingle();
+    if (!cons) throw new Error("Consultation not found");
+    const to = (cons.patient_email ?? "").trim();
+    if (!to) return { sent: false as const, reason: "This patient has no email address saved." };
+    const { enqueueAppEmail, getPractitionerBranding } = await import("@/lib/email/send.server");
+    const branding = await getPractitionerBranding(pid);
+    const body = aftercareEmailBody({
+      patientName: cons.patient_name,
+      clinicName: branding.clinicName,
+      advice: data.advice,
+      forms: data.forms,
+    });
+    if (!body) return { sent: false as const, reason: "Write some aftercare advice or attach a form first." };
+    const sentAt = new Date().toISOString();
+    const res = await enqueueAppEmail({
+      templateName: "patient-message",
+      recipientEmail: to,
+      messageId: `consultation-aftercare-${cons.id}-${Date.now()}`,
+      templateData: {
+        profileId: pid,
+        patientName: cons.patient_name,
+        clinicName: branding.clinicName,
+        subject: `Aftercare instructions from ${branding.clinicName}`,
+        body,
+        logoUrl: branding.logoUrl,
+        brandColor: branding.brandColor,
+      },
+    });
+    if (res.skipped || !res.ok) {
+      const reasons: Record<string, string> = {
+        "invalid-recipient": "The patient's saved email address doesn't look valid.",
+        "clinic-email-paused": "Emails are paused for this clinic.",
+        "demo-mode": "Emails are not sent from the demo account.",
+        suppressed: "This patient's email address can't receive emails (it bounced or was blocked).",
+        unsubscribed: "This patient has unsubscribed from emails.",
+      };
+      if (!res.skipped) console.error("[emailConsultationAftercare] send failed", res.error);
+      return { sent: false as const, reason: reasons[res.skipped ?? ""] ?? "The email could not be sent. Please try again." };
+    }
+    return { sent: true as const, to, sent_at: sentAt };
   });
 
 // Same, for the medical history captured in the consultation.
