@@ -1,6 +1,6 @@
 import { useFeesAbsorbed } from "@/lib/use-link-fee";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo, type ComponentType, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getConsultation, updateConsultation, ensureConsultationPatient, saveConsultationMedicalToProfile, saveConsultationConsentToProfile } from "@/lib/consultations.functions";
 import { getMyProfile } from "@/lib/profiles.functions";
@@ -10,7 +10,6 @@ import { generateConsultationPdf } from "@/lib/consultation-pdf";
 import { supabase } from "@/integrations/supabase/client";
 import { NoteTemplatePicker, appendTemplate } from "@/components/NoteTemplatePicker";
 import { listMyConsentTemplates, getConsentTemplate } from "@/lib/treatment-consents.functions";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Loader2, ChevronLeft, ChevronRight, Check, Camera, X,
   HeartPulse, Stethoscope, Syringe, Receipt, ArrowLeft, Plus, Search, Download,
-  CalendarPlus, ChevronDown,
+  CalendarPlus, ChevronDown, MessageSquare, ClipboardList, FileText, MapPin,
 } from "lucide-react";
 import { CONSULTATION_STAGES, CONSULTATION_STAGE_COUNT, consultationStage, storedStepForStage, hasInvoiceRecord } from "@/lib/consultation-steps";
 import { toast } from "sonner";
@@ -224,10 +223,34 @@ export function ConsultationWizard() {
   const [showInvoice, setShowInvoice] = useState(false);
   useEffect(() => { if (c && hasInvoiceRecord(c.invoice)) setShowInvoice(true); }, [c?.id]); // eslint-disable-line
 
+  // Which sub-sections are open. The first one of each stage starts open.
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    medical: true, products: true, aftercare: true, invoice: true,
+  });
+  const sectionProps = (sectionId: string) => ({
+    id: sectionId,
+    open: Boolean(openSections[sectionId]),
+    onToggle: () => setOpenSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] })),
+  });
+  const scrollToTop = (elementId: string) => {
+    window.setTimeout(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
+  const continueTo = (from: string, to: string) => {
+    setOpenSections((prev) => ({ ...prev, [from]: false, [to]: true }));
+    scrollToTop(`section-${to}`);
+  };
+  const continueToStage = (n: number) => {
+    goStep(n);
+    scrollToTop("consultation-stages");
+  };
+
   if (loading || !c) {
     return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
   const completed = c.status === "completed";
+  const status = sectionStatuses(c);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-32">
@@ -257,7 +280,7 @@ export function ConsultationWizard() {
       </div>
 
       {/* Stage bar */}
-      <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Consultation stages">
+      <div id="consultation-stages" className="grid scroll-mt-4 grid-cols-3 gap-2" role="tablist" aria-label="Consultation stages">
         {STEPS.map((s) => {
           const Icon = s.icon;
           const active = step === s.n;
@@ -287,56 +310,55 @@ export function ConsultationWizard() {
 
       {step === 1 && (
         <>
-          <SectionCard>
+          <Section {...sectionProps("medical")} icon={HeartPulse} title="Medical history" subtitle="Health checklist, allergies and forms" status={status.medical} onContinue={() => continueTo("medical", "concerns")}>
             <Step1 consultationId={c.id} medical={c.medical} onChange={(v: any) => setField("medical", v)} clientId={c.patient_id} clientName={c.patient_name} clientEmail={c.patient_email} clientPhone={c.patient_phone} onLinked={(pid) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />
-          </SectionCard>
-          <SectionCard>
+          </Section>
+          <Section {...sectionProps("concerns")} icon={MessageSquare} title="Concerns" subtitle="What the patient wants to address" status={status.concerns} onContinue={() => continueTo("concerns", "assessment")}>
             <Step2 concerns={c.concerns} onChange={(v: any) => setField("concerns", v)} />
-          </SectionCard>
-          <SectionCard>
+          </Section>
+          <Section {...sectionProps("assessment")} icon={Stethoscope} title="Assessment" subtitle="Clinical notes and before photos" status={status.assessment} onContinue={() => continueTo("assessment", "plan")}>
             <Step3 profileId={c.profile_id} consultationId={c.id} assessment={c.assessment} photos={c.before_photos} onChangeAssess={(v: any) => setField("assessment", v)} onChangePhotos={(v: any) => setField("before_photos", v)} />
-          </SectionCard>
-          <SectionCard>
+          </Section>
+          <Section {...sectionProps("plan")} icon={ClipboardList} title="Treatment plan" subtitle="What you recommend" status={status.plan} onContinue={() => continueTo("plan", "consent")}>
             <Step4 profileId={c.profile_id} plan={c.treatment_plan} onChange={(v: any) => setField("treatment_plan", v)} />
             {c.patient_id && (
               <div className="mt-4 border-t pt-4">
                 <TreatmentPlansPanel clientId={c.patient_id} consultationId={c.id} profileId={c.profile_id} />
               </div>
             )}
-          </SectionCard>
-          <SectionCard>
+          </Section>
+          <Section {...sectionProps("consent")} icon={FileText} title="Consent" subtitle="Consent forms and patient signature" status={status.consent} continueLabel="Continue to Treatment" onContinue={() => continueToStage(2)}>
             <Step5 consultationId={c.id} consent={c.consent} patientName={c.patient_name} onChange={(v: any) => setField("consent", v)} onLinked={(pid: string) => setC((prev: any) => ({ ...prev, patient_id: pid }))} />
-          </SectionCard>
+          </Section>
         </>
       )}
 
       {step === 2 && (
-        <SectionCard>
-          <Step7 log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
-        </SectionCard>
+        <>
+          <Section {...sectionProps("products")} icon={Syringe} title="Products used" subtitle="Product, batch, expiry and dose" status={status.products} onContinue={() => continueTo("products", "map")}>
+            <Step7 part="products" log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+          </Section>
+          <Section {...sectionProps("map")} icon={MapPin} title="Face map" subtitle="Mark where treatment was given" status={status.map} continueLabel="Continue to Aftercare" onContinue={() => continueToStage(3)}>
+            <Step7 part="map" log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+          </Section>
+        </>
       )}
 
       {step === 3 && (
         <>
-          <SectionCard>
+          <Section {...sectionProps("aftercare")} icon={HeartPulse} title="Aftercare advice" subtitle="What you told the patient to do" status={status.aftercare} onContinue={() => continueTo("aftercare", "followup")}>
             <AftercareAdvice profileId={c.profile_id} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
-          </SectionCard>
-          <SectionCard>
+          </Section>
+          <Section {...sectionProps("followup")} icon={CalendarPlus} title="Follow-up" subtitle="When the patient should come back" status={status.followup} onContinue={() => continueTo("followup", "after")}>
             <FollowUp plan={c.treatment_plan} clientId={c.patient_id} onChange={(v: any) => setField("treatment_plan", v)} />
-          </SectionCard>
-          <SectionCard>
+          </Section>
+          <Section {...sectionProps("after")} icon={Camera} title="After photos" subtitle="Results right after treatment" status={status.after}>
             <Step6 profileId={c.profile_id} consultationId={c.id} photos={c.after_photos} onChange={(v: any) => setField("after_photos", v)} />
-          </SectionCard>
+          </Section>
           {showInvoice && (
-            <details className="group rounded-xl border bg-card" open>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium sm:px-6 [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center gap-2"><Receipt className="h-4 w-4 text-primary" />Invoice on this record</span>
-                <ChevronDown className="h-4 w-4 text-muted-foreground transition group-open:rotate-180" />
-              </summary>
-              <div className="space-y-4 border-t p-4 sm:p-6">
-                <Step8 invoice={c.invoice} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} />
-              </div>
-            </details>
+            <Section {...sectionProps("invoice")} icon={Receipt} title="Invoice" subtitle="Saved on this record" status={{ label: "On record", done: true }}>
+              <Step8 invoice={c.invoice} email={c.patient_email} patientName={c.patient_name} consultationId={c.id} onChange={(v: any) => setField("invoice", v)} />
+            </Section>
           )}
           <Button onClick={complete} disabled={completed || saving} className="h-11 w-full">
             {completed ? <><Check className="mr-2 h-4 w-4" />Completed</> : "Complete consultation"}
@@ -781,7 +803,7 @@ function Step6({ profileId, consultationId, photos, onChange }: any) {
   );
 }
 
-function Step7({ log, onChange }: any) {
+function Step7({ log, onChange, part }: any) {
   const products: LogProduct[] = log?.products ?? [];
   const update = (i: number, v: LogProduct) => {
     const next = products.slice(); next[i] = v;
@@ -800,6 +822,7 @@ function Step7({ log, onChange }: any) {
     <div className="space-y-4">
       <Header title="Treatment performed" subtitle="Record products used, face mapping, and dosing." />
 
+      {part !== "map" && (<>
       {products.length === 0 && (
         <div className="rounded-lg border border-dashed bg-muted/40 p-6 text-center text-xs text-muted-foreground">
           No treatments added yet. Tap "Add a treatment" to log products used.
@@ -824,12 +847,15 @@ function Step7({ log, onChange }: any) {
           <span className="font-semibold">£{total.toFixed(2)}</span>
         </div>
       )}
+      </>)}
 
+      {part !== "products" && (
       <FaceMapAnnotator
         title="Face map — treatment performed"
         value={log?.face_map}
         onChange={(v) => onChange({ ...log, face_map: v })}
       />
+      )}
     </div>
   );
 }
@@ -1178,11 +1204,120 @@ function Step8({ invoice, email, patientName, consultationId, onChange }: any) {
 
 /* ---------- Shared ---------- */
 
-function SectionCard({ children }: { children: React.ReactNode }) {
-  return <Card><CardContent className="space-y-4 p-4 sm:p-6">{children}</CardContent></Card>;
+type SectionStatus = { label: string; done: boolean };
+
+// Inside an expandable section the card header already shows the title.
+const InsideSection = createContext(false);
+
+function Section({ id, icon: Icon, title, subtitle, status, open, onToggle, onContinue, continueLabel, children }: {
+  id: string;
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  subtitle: string;
+  status: SectionStatus;
+  open: boolean;
+  onToggle: () => void;
+  onContinue?: () => void;
+  continueLabel?: string;
+  children: ReactNode;
+}) {
+  // Contents load the first time a section opens and then stay in place, so
+  // anything typed or drawn is kept while the section is closed.
+  const [loaded, setLoaded] = useState(open);
+  useEffect(() => { if (open) setLoaded(true); }, [open]);
+  return (
+    <section
+      id={`section-${id}`}
+      className={`scroll-mt-4 overflow-hidden rounded-2xl border bg-card transition-shadow ${open ? "shadow-sm" : "hover:border-foreground/25"}`}
+    >
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`section-panel-${id}`}
+          onClick={onToggle}
+          className="grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left outline-hidden transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 sm:px-5"
+        >
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${open ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+            <Icon className="h-4 w-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold sm:text-base">{title}</span>
+            <span className="block truncate text-xs font-normal text-muted-foreground">{subtitle}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            <span
+              data-testid={`section-status-${id}`}
+              className={`inline-flex max-w-[8.5rem] items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium sm:max-w-none sm:text-xs ${
+                status.done ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {status.done && <Check className="h-3 w-3 shrink-0" />}
+              <span className="truncate">{status.label}</span>
+            </span>
+            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+          </span>
+        </button>
+      </h2>
+      {loaded && (
+        <div id={`section-panel-${id}`} hidden={!open} className="space-y-4 border-t p-4 sm:p-6">
+          <InsideSection.Provider value={true}>{children}</InsideSection.Provider>
+          {onContinue && (
+            <div className="flex justify-end border-t pt-4">
+              <Button type="button" variant="outline" onClick={onContinue} className="h-11 gap-1 sm:h-9">
+                {continueLabel ?? "Continue"}<ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const countLabel = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const hasText = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+const listLength = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+
+function faceMapMarks(value: any): number {
+  if (!value) return 0;
+  if (Array.isArray(value)) return value.length;
+  return listLength(value.pins) + listLength(value.strokes);
+}
+
+/** Short summary shown on each closed section, worked out from what is saved. */
+function sectionStatuses(c: any) {
+  const todo = (label: string): SectionStatus => ({ label, done: false });
+  const done = (label: string): SectionStatus => ({ label, done: true });
+
+  const flagged = Object.values(c.medical?.answers ?? {}).filter((v) => v === true).length;
+  const concerns = listLength(c.concerns?.selected);
+  const beforePhotos = listLength(c.before_photos);
+  const assessment = [hasText(c.assessment?.notes) ? "Notes" : "", beforePhotos ? countLabel(beforePhotos, "photo") : ""].filter(Boolean);
+  const plan = c.treatment_plan ?? {};
+  const consentForms = listLength(c.consent?.attached_template_ids);
+  const products = listLength(c.treatment_log?.products);
+  const marks = faceMapMarks(c.treatment_log?.face_map);
+  const weeks = Number(plan.followup_weeks);
+  const afterPhotos = listLength(c.after_photos);
+
+  return {
+    medical: flagged ? done(`${flagged} flagged`) : hasText(c.medical?.notes) ? done("Notes added") : todo("Nothing flagged"),
+    concerns: concerns ? done(`${concerns} selected`) : hasText(c.concerns?.notes) ? done("Notes added") : todo("None selected"),
+    assessment: assessment.length ? done(assessment.join(" · ")) : todo("Not started"),
+    plan: hasText(plan.text) ? done("Plan added") : faceMapMarks(plan.face_map) ? done("Map marked") : todo("Not started"),
+    consent: c.consent?.signature ? done("Signed") : consentForms ? todo(countLabel(consentForms, "form")) : todo("Not signed"),
+    products: products ? done(`${products} logged`) : todo("None logged"),
+    map: marks ? done(countLabel(marks, "mark")) : todo("Not marked"),
+    aftercare: hasText(c.treatment_log?.aftercare) ? done("Recorded") : todo("Not recorded"),
+    followup: Number.isFinite(weeks) && weeks > 0 ? done(`In ${countLabel(weeks, "week")}`) : todo("Not set"),
+    after: afterPhotos ? done(countLabel(afterPhotos, "photo")) : todo("No photos"),
+  } satisfies Record<string, SectionStatus>;
 }
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
+  const insideSection = useContext(InsideSection);
+  if (insideSection) return null;
   return (
     <div>
       <h2 className="text-lg font-semibold">{title}</h2>
