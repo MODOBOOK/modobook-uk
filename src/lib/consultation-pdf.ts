@@ -173,7 +173,8 @@ export async function generateConsultationPdf({ clinic, consultation }: Consulta
   // ===== Treatment performed =====
   const log = consultation?.treatment_log ?? {};
   const products: any[] = log?.products ?? [];
-  if (products.length || log?.aftercare) {
+  const treatmentNotes = typeof log?.notes === "string" ? log.notes.trim() : "";
+  if (products.length || log?.aftercare || treatmentNotes) {
     sectionTitle("Treatment performed");
     if (products.length) {
       // simple table
@@ -181,24 +182,29 @@ export async function generateConsultationPdf({ clinic, consultation }: Consulta
       doc.setFillColor(248, 246, 242).rect(M, y - 4, W - M * 2, 20, "F");
       doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(110);
       doc.text("PRODUCT", M + 8, y + 9);
-      doc.text("AREA", M + 200, y + 9);
+      doc.text("TREATMENT / AREA", M + 200, y + 9);
       doc.text("QTY", W - M - 120, y + 9, { align: "right" });
       doc.text("PRICE", W - M - 10, y + 9, { align: "right" });
       y += 24;
       doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(30);
       for (const p of products) {
-        ensureSpace(16);
         const label = [p.name ?? p.product, p.strength, p.batch ? `batch ${p.batch}` : null].filter(Boolean).join(" · ") || "—";
-        doc.text(doc.splitTextToSize(label, 180), M + 8, y);
-        doc.text(doc.splitTextToSize(String(p.area ?? p.treatment ?? "—"), 150), M + 200, y);
+        const labelLines: string[] = doc.splitTextToSize(label, 180);
+        const areaLines: string[] = doc.splitTextToSize(String(p.area ?? p.treatment ?? "—"), 150);
+        // A long name wraps, so the row grows with its tallest column.
+        const extra = (Math.max(labelLines.length, areaLines.length, 1) - 1) * 12;
+        ensureSpace(16 + extra);
+        doc.text(labelLines, M + 8, y);
+        doc.text(areaLines, M + 200, y);
         doc.text(String(p.quantity ?? "1"), W - M - 120, y, { align: "right" });
         const price = Number(p.price ?? 0);
         doc.text(price ? `£${price.toFixed(2)}` : "—", W - M - 10, y, { align: "right" });
-        y += 16;
+        y += 16 + extra;
         doc.setDrawColor(238).line(M, y - 4, W - M, y - 4);
       }
       y += 6;
     }
+    if (treatmentNotes) { paragraph(`Treatment notes: ${treatmentNotes}`); y += 4; }
     if (log?.aftercare) { paragraph(`Aftercare advice: ${log.aftercare}`); }
   }
 

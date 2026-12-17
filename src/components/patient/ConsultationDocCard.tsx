@@ -268,14 +268,15 @@ function TreatmentLogSummary({ data }: { data: any }) {
         <ul className="list-disc pl-5">
           {items.map((it: any, i: number) => (
             <li key={i}>
-              {it.product || it.name}
+              {[it.treatment, it.product || it.name].filter(Boolean).join(" · ")}
               {it.batch && <> · Batch {it.batch}</>}
               {it.expiry && <> · Exp {it.expiry}</>}
               {it.amount && <> · {it.amount}</>}
             </li>
           ))}
         </ul>
-      ) : data.notes ? <p>{data.notes}</p> : <Empty />}
+      ) : data.notes ? null : <Empty />}
+      {data.notes && <p className="whitespace-pre-wrap">{data.notes}</p>}
     </>
   );
 }

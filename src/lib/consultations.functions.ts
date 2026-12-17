@@ -339,7 +339,7 @@ export const listConsultationNotesForClient = createServerFn({ method: "GET" })
       const products = (c.treatment_log as any)?.products;
       if (Array.isArray(products) && products.length) {
         const lines = products
-          .map((p: any) => [p.product || p.name, p.area, p.quantity ? `x${p.quantity}` : null].filter(Boolean).join(" · "))
+          .map((p: any) => [p.treatment, p.product || p.name, p.area, p.quantity ? `x${p.quantity}` : null].filter(Boolean).join(" · "))
           .filter(Boolean);
         if (lines.length) parts.push({ label: "Products used", body: lines.join("\n") });
       }

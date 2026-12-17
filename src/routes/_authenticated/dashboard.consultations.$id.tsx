@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Loader2, ChevronLeft, ChevronRight, Check, Camera, X,
   HeartPulse, Stethoscope, Syringe, Receipt, ArrowLeft, Plus, Search, Download,
-  CalendarPlus, ChevronDown, MessageSquare, ClipboardList, FileText, MapPin,
+  CalendarPlus, ChevronDown, MessageSquare, ClipboardList, FileText, MapPin, NotebookPen,
 } from "lucide-react";
 import { CONSULTATION_STAGES, CONSULTATION_STAGE_COUNT, consultationStage, storedStepForStage, hasInvoiceRecord } from "@/lib/consultation-steps";
 import { toast } from "sonner";
@@ -183,7 +183,7 @@ export function ConsultationWizard() {
           setBooked(visit);
           const log = cRef.current?.treatment_log ?? data.treatment_log ?? {};
           const none = !Array.isArray(log.products) || log.products.length === 0;
-          if (none && !log.booked_loaded && loadsAutomatically(visit.basis)) {
+          if (none && !log.booked_loaded && loadsAutomatically(visit.basis) && cRef.current?.status !== "completed") {
             setField("treatment_log", { ...log, products: visit.items.map(bookedToProduct), booked_loaded: true });
           }
         } catch { /* the list can still be filled in by hand */ }
@@ -364,8 +364,11 @@ export function ConsultationWizard() {
           <Section {...sectionProps("products")} icon={Syringe} title="Products used" subtitle="Product, batch, expiry and dose" status={status.products} onContinue={() => continueTo("products", "map")}>
             <Step7 part="products" booked={completed ? null : booked} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
           </Section>
-          <Section {...sectionProps("map")} icon={MapPin} title="Face map" subtitle="Mark where treatment was given" status={status.map} continueLabel="Continue to Aftercare" onContinue={() => continueToStage(3)}>
+          <Section {...sectionProps("map")} icon={MapPin} title="Face map" subtitle="Mark where treatment was given" status={status.map} onContinue={() => continueTo("map", "notes")}>
             <Step7 part="map" log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
+          </Section>
+          <Section {...sectionProps("notes")} icon={NotebookPen} title="Treatment notes" subtitle="Anything else about this treatment" status={status.notes} continueLabel="Continue to Aftercare" onContinue={() => continueToStage(3)}>
+            <TreatmentNotes profileId={c.profile_id} log={c.treatment_log} onChange={(v: any) => setField("treatment_log", v)} />
           </Section>
         </>
       )}
@@ -917,6 +920,23 @@ function Step7({ log, onChange, part, booked }: any) {
   );
 }
 
+function TreatmentNotes({ profileId, log, onChange }: any) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="treatment-notes">Treatment notes</Label>
+        <NoteTemplatePicker
+          profileId={profileId}
+          scope="note"
+          variant="ghost"
+          onInsert={(text) => onChange({ ...log, notes: appendTemplate(log?.notes ?? "", text) })}
+        />
+      </div>
+      <Textarea id="treatment-notes" rows={6} value={log?.notes ?? ""} onChange={(e) => onChange({ ...log, notes: e.target.value })} placeholder="e.g. Technique, how the patient tolerated treatment, anything to remember next time…" />
+    </div>
+  );
+}
+
 function AftercareAdvice({ profileId, log, onChange }: any) {
   return (
     <div className="space-y-4">
@@ -1367,6 +1387,7 @@ function sectionStatuses(c: any) {
     consent: c.consent?.signature ? done("Signed") : consentForms ? todo(countLabel(consentForms, "form")) : todo("Not signed"),
     products: products ? done(`${products} logged`) : todo("None logged"),
     map: marks ? done(countLabel(marks, "mark")) : todo("Not marked"),
+    notes: hasText(c.treatment_log?.notes) ? done("Notes added") : todo("No notes"),
     aftercare: hasText(c.treatment_log?.aftercare) ? done("Recorded") : todo("Not recorded"),
     followup: Number.isFinite(weeks) && weeks > 0 ? done(`In ${countLabel(weeks, "week")}`) : todo("Not set"),
     after: afterPhotos ? done(countLabel(afterPhotos, "photo")) : todo("No photos"),
