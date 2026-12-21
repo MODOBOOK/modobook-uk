@@ -1,0 +1,21 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Modo Practitioner",
+        "subtitle": "Practice tools in your pocket",
+        "description": "Modo Practitioner brings your practice into a simple, focused mobile experience.\n\nOpen the app and get straight to what matters. The interface is clean and built to feel fast on your phone, so there is little between you and your work.\n\nThe app loads its content in an integrated web view, which keeps the experience consistent and up to date without extra steps.\n\nDownload it and see how easy it is to keep your practice close at hand.",
+        "keywords": [
+          "professional",
+          "mobile",
+          "portal",
+          "client",
+          "work",
+          "organizer"
+        ],
+        "promoText": "A focused, easy-to-use mobile companion for practitioners."
+      }
+    }
+  }
+}
