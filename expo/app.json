@@ -4,7 +4,7 @@
     "slug": "modo-practitioner",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "../public/icon-512.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F5EFE6",
     "splash": {
@@ -25,7 +25,7 @@
       "package": "uk.modobook.practitioner.expo",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "../public/icon-512.png",
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#F5EFE6"
       }
     },
