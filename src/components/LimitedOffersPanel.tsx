@@ -295,7 +295,7 @@ export function LimitedOffersPanel() {
             Limited time package categories
           </p>
           <p className="text-xs text-muted-foreground">
-            Run a whole category as a timed drop — when the end date passes, the category and every service inside it are deleted automatically.
+            Run a whole category as a timed drop — when the end date passes, the category is hidden from your booking page automatically. Nothing is deleted, so you can set new dates to run it again.
           </p>
           {((cats.data ?? []) as unknown as Cat[]).map((c) => (
             <CategoryRow key={c.id} c={c} onSaved={() => cats.refetch()} />

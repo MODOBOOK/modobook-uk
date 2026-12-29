@@ -86,6 +86,11 @@ export const getBookingContext = createServerFn({ method: "GET" })
       .maybeSingle();
     if (tErr) throw tErr;
     if (!treatment) throw new Error("Treatment not found");
+    {
+      // Ended limited-time categories are archived, not deleted: stop direct links.
+      const { assertOfferStillOpen } = await import("./limited-category.server");
+      await assertOfferStillOpen(sb, profile.id, { treatmentIds: [data.treatmentId] });
+    }
 
     const { data: locations } = await sb
       .from("locations")
@@ -285,6 +290,15 @@ export const getMultiBookingContext = createServerFn({ method: "GET" })
         .in("id", packageIds)
         .eq("profile_id", profile.id);
       packagesRows = (pkgs ?? []) as Array<Record<string, unknown>>;
+    }
+
+    {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { assertOfferStillOpen } = await import("./limited-category.server");
+      await assertOfferStillOpen(supabaseAdmin, profile.id, {
+        treatmentIds: data.treatmentIds ?? [],
+        packageIds,
+      });
     }
 
     const pkgAllTreatmentIds = packagesRows
@@ -929,6 +943,10 @@ export const requestBooking = createServerFn({ method: "POST" })
       .eq("is_blocked", true)
       .maybeSingle();
     if (blk) throw new Error("Unable to book online. Please contact the clinic directly.");
+    {
+      const { assertOfferStillOpen } = await import("./limited-category.server");
+      await assertOfferStillOpen(supabaseAdmin, data.profileId, { treatmentIds: [data.treatmentId] });
+    }
 
     // Never trust the browser's price: recompute it from the clinic's own
     // settings (practitioner override, sale window, model slot, add-ons,
@@ -1973,6 +1991,13 @@ export const requestMultiBooking = createServerFn({ method: "POST" })
       .eq("is_blocked", true)
       .maybeSingle();
     if (blk) throw new Error("Unable to book online. Please contact the clinic directly.");
+    {
+      const { assertOfferStillOpen } = await import("./limited-category.server");
+      await assertOfferStillOpen(supabaseAdmin, data.profileId, {
+        treatmentIds: data.bookings.map((b) => b.treatmentId),
+        packageIds: (data.packagePurchases ?? []).map((p) => p.packageId),
+      });
+    }
 
     // Never trust the browser's prices: recompute every line from the
     // clinic's own settings (practitioner/location overrides, sale windows,

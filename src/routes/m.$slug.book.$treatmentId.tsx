@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams, type ErrorComponentProps } from "@tanstack/react-router";
+import { OFFER_ENDED_MESSAGE } from "@/lib/limited-category";
 import { isFullName, FULL_NAME_MESSAGE, cleanPatientName } from "@/lib/patient-name";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -70,7 +71,32 @@ export const Route = createFileRoute("/m/$slug/book/$treatmentId")({
   }),
   loader: ({ params }) => getBookingContext({ data: { slug: params.slug, treatmentId: params.treatmentId } }),
   component: BookTreatmentPage,
+  errorComponent: BookingUnavailable,
 });
+
+function BookingUnavailable({ error }: ErrorComponentProps) {
+  const { slug } = useParams({ from: "/m/$slug/book/$treatmentId" });
+  const ended = error instanceof Error && error.message.includes(OFFER_ENDED_MESSAGE);
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-20 text-center">
+      <h1 className="font-display text-2xl font-semibold text-foreground">
+        {ended ? "This offer has ended" : "This treatment isn't available to book"}
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        {ended
+          ? "It can no longer be booked online. Take a look at the clinic's current treatments instead."
+          : "It may have been removed or renamed. Take a look at the clinic's current treatments instead."}
+      </p>
+      <Link
+        to="/m/$slug"
+        params={{ slug }}
+        className="mt-2 inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground"
+      >
+        View treatments
+      </Link>
+    </div>
+  );
+}
 
 function toMinutes(t: string) {
   const [h, m] = t.split(":").map(Number);

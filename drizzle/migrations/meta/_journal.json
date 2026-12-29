@@ -253,6 +253,13 @@
       "when": 1798549751509,
       "tag": "0035_form_contact_details_fill_blanks",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798579571220,
+      "tag": "0036_stop_purging_expired_limited_categories",
+      "breakpoints": true
     }
   ]
 }

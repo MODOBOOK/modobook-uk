@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { isCategoryOpenToPatients, type LimitedCategory } from "@/lib/limited-category";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -745,16 +746,9 @@ export function ClinicPage({ data, view, slug }: { data: ClinicPageData; view: C
   const catWindowLive = (categoryId: string | null | undefined) => {
     if (!categoryMatchesLocation(categoryId, locationId, categories)) return false;
     if (!categoryId) return true;
-    const c = (categories as unknown as {
-      id: string; is_limited?: boolean | null; limited_starts_at?: string | null; limited_ends_at?: string | null;
-    }[]).find((x) => x.id === categoryId);
-    if (!c || !c.is_limited) return true;
-    const starts = c.limited_starts_at ? new Date(c.limited_starts_at).getTime() : null;
-    const ends = c.limited_ends_at ? new Date(c.limited_ends_at).getTime() : null;
-    // A limited category with no window set yet is not ready to go public.
-    if (starts == null && ends == null) return false;
-    // Time-limited categories stay hidden until their start time arrives.
-    return (starts == null || nowTs >= starts) && (ends == null || nowTs < ends);
+    // Ended limited-time categories are archived (kept for the clinic, hidden
+    // here), and anything inside a closed category is hidden with it.
+    return isCategoryOpenToPatients(categories as unknown as LimitedCategory[], categoryId, nowTs);
   };
   const catEndsAt = (categoryId: string | null | undefined) => {
     if (!categoryId) return null;

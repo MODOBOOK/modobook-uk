@@ -40,7 +40,8 @@ import { CourseOptionsEditor, type CourseTreatment } from "@/components/CourseOp
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Star, X, Check, ChevronsUpDown, MapPin } from "lucide-react";
+import { Star, X, Check, ChevronsUpDown, MapPin, Archive, RotateCcw, EyeOff } from "lucide-react";
+import { isArchivedCategory } from "@/lib/limited-category";
 
 
 
@@ -282,6 +283,11 @@ function ServicesPage() {
     [cats.data, treats.data],
   );
   const picker = useMemo(() => flattenForPicker(roots), [roots]);
+  // Limited-time categories past their end date are kept, hidden from patients
+  // and listed under Archived instead of the main menu.
+  const liveRoots = useMemo(() => roots.filter((r) => !isArchivedCategory(r, Date.now())), [roots]);
+  const archivedRoots = useMemo(() => roots.filter((r) => isArchivedCategory(r, Date.now())), [roots]);
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   
   const [search, setSearch] = useState("");
@@ -306,13 +312,24 @@ function ServicesPage() {
 
   async function handleDeleteCat(c: Cat) {
     if (!confirm((c as any).is_limited
-      ? `Delete time-limited "${c.name}"? All services inside it will be deleted too.`
+      ? `Permanently delete "${c.name}"? Every service inside it will be deleted too and this cannot be undone. Existing bookings are kept. To take it off your booking page without losing anything, choose "Hide now" instead.`
       : `Delete "${c.name}" and its subcategories? Services inside will become Uncategorised.`)) return;
     try {
       await removeCat({ data: { id: c.id } });
       toast.success("Category deleted");
       cats.refetch();
       treats.refetch();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+  async function handleArchiveCat(c: Cat) {
+    if (!confirm(`Hide "${c.name}" from your booking page now? Nothing is deleted — it moves to Archived and you can restore it any time.`)) return;
+    try {
+      await updateCat({ data: { id: c.id, limited_ends_at: new Date().toISOString() } });
+      toast.success("Category archived");
+      setArchivedOpen(true);
+      cats.refetch();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -469,12 +486,13 @@ function ServicesPage() {
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {roots.map((node) => (
+          {liveRoots.map((node) => (
             <CategoryCard
               key={node.id}
               node={node}
               matchTreat={matchTreat}
               forceOpen={q.length > 0}
+              onArchiveCat={handleArchiveCat}
               onAddSub={(parentId) => setCatDialog({ mode: "create", parentId })}
               onEditCat={(c) => setCatDialog({ mode: "edit", parentId: c.parent_id, cat: c })}
               onDeleteCat={handleDeleteCat}
@@ -516,6 +534,54 @@ function ServicesPage() {
 
           )}
         </div>
+      )}
+
+      {archivedRoots.length > 0 && (
+        <section className="mt-6 rounded-3xl border border-dashed bg-muted/20 p-4" aria-label="Archived categories">
+          <button
+            type="button"
+            onClick={() => setArchivedOpen((v) => !v)}
+            aria-expanded={archivedOpen || q.length > 0}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Archive className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="font-display font-semibold text-foreground">Archived</span>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {archivedRoots.length}
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${archivedOpen || q.length > 0 ? "rotate-180" : ""}`}
+            />
+          </button>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Limited-time categories that have ended. They are hidden from your booking page, with every service kept.
+            Restore one to run it again.
+          </p>
+          {(archivedOpen || q.length > 0) && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {archivedRoots.map((node) => (
+                <CategoryCard
+                  key={node.id}
+                  node={node}
+                  archived
+                  matchTreat={matchTreat}
+                  forceOpen={q.length > 0}
+                  onAddSub={(parentId) => setCatDialog({ mode: "create", parentId })}
+                  onEditCat={(c) => setCatDialog({ mode: "edit", parentId: c.parent_id, cat: c })}
+                  onDeleteCat={handleDeleteCat}
+                  onAddService={(catId) => setSvcDialog({ defaultCatId: catId })}
+                  onDeleteTreat={handleDeleteTreat}
+                  onReorderTreatsByIds={reorderTreatsByIds}
+                  onMoveTreatTo={(t) => setMoveTreatState(t)}
+                  onMoveCatTo={(c) => setMoveCatState(c)}
+                  onReorderCatsByIds={reorderCatsByIds}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
 
@@ -676,8 +742,12 @@ function CategoryCard({
   onMoveCatTo,
   onReorderCatsByIds,
   isUncategorised,
+  archived,
+  onArchiveCat,
 }: {
   node: CatNode;
+  archived?: boolean;
+  onArchiveCat?: (c: Cat) => void;
   matchTreat: (t: Treat) => boolean;
   forceOpen?: boolean;
   onAddSub: (parentId: string) => void;
@@ -730,7 +800,7 @@ function CategoryCard({
                 {limitedEnds
                   ? (() => {
                       const ms = new Date(limitedEnds).getTime() - Date.now();
-                      if (ms <= 0) return "Ended";
+                      if (ms <= 0) return "Expired · hidden from booking page";
                       const mins = Math.floor(ms / 60000);
                       const days = Math.floor(mins / 1440);
                       const hours = Math.floor((mins % 1440) / 60);
@@ -764,11 +834,22 @@ function CategoryCard({
                 <FolderPlus className="mr-2 h-4 w-4" /> Move to…
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => onEditCat(node)}>
-                <Pencil className="mr-2 h-4 w-4" /> Edit
-              </DropdownMenuItem>
+              {archived ? (
+                <DropdownMenuItem onSelect={() => onEditCat(node)}>
+                  <RotateCcw className="mr-2 h-4 w-4" /> Restore
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={() => onEditCat(node)}>
+                  <Pencil className="mr-2 h-4 w-4" /> Edit
+                </DropdownMenuItem>
+              )}
+              {limited && !archived && onArchiveCat && (
+                <DropdownMenuItem onSelect={() => onArchiveCat(node)}>
+                  <EyeOff className="mr-2 h-4 w-4" /> Hide now
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => onDeleteCat(node)} className="text-destructive focus:text-destructive">
-                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                <Trash2 className="mr-2 h-4 w-4" /> {limited ? "Delete permanently" : "Delete"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1510,7 +1591,8 @@ function CategoryDialog({
                 <Label className="text-rose-900">Limited time category</Label>
                 <p className="text-[11px] text-rose-800/80">
                   Give this category a countdown (e.g. "Autumn offers"). Everything inside it — treatments or packages —
-                  shows the timer and the whole category disappears from your booking page when it ends.
+                  shows the timer and the whole category disappears from your booking page when it ends. Nothing is
+                  deleted: it moves to Archived, where you can restore it.
                 </p>
               </div>
               <Switch checked={limited} onCheckedChange={setLimited} />
@@ -1526,6 +1608,12 @@ function CategoryDialog({
                   <Input type="datetime-local" value={limEnd} onChange={(e) => setLimEnd(e.target.value)} />
                 </div>
               </div>
+            )}
+            {limited && limEnd.trim() && new Date(limEnd).getTime() <= Date.now() && (
+              <p className="text-[11px] font-medium text-rose-800">
+                This category has ended and is hidden from your booking page. Choose a later end date, or switch off
+                Limited time, to show it again.
+              </p>
             )}
             {limited && !limStart.trim() && !limEnd.trim() && (
               <p className="text-[11px] font-medium text-rose-800">
