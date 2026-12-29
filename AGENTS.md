@@ -55,4 +55,3 @@
 - System note-template visibility is stored on profiles, changed only by the clinic owner, and applied through visibleNoteTemplates in every shared picker; custom templates stay visible. Why: the clinic's saved choice must agree across patient notes and consultations.
 - Reminders and delayed confirmation texts send per visit via groupVisits. Why: one message, first time only.
 - Campaign emails are fed to the queue via campaign-batching.ts, never bulk-queued. Why: queued emails expire.
-- System medical forms change only through admin-checked functions (saveSystemForm/deleteSystemForm), and a database trigger refuses deleting one that is attached or sent. Why: patient answers cascade-delete with the template.
