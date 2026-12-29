@@ -1,6 +1,7 @@
 ## Admin system medical forms
 - [x] Add admin-only shared form management, protect in-use forms from deletion, and verify creation, review and deletion in preview
 - [x] Close the review's clinic-staff permission bypass with restrictive write policies; verify live definitions and regression tests
+- [x] AI option for system forms with a detailed instructions box, full draft preview and change requests; browser verified generate, revise, save, open in editor and removal of the test form
 
 ## Email campaign batches
 - [x] Campaigns reach up to 5,000 patients in batches of 500, one batch an hour, with pause, resume and stop

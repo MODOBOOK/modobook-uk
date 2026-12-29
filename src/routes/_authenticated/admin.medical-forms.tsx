@@ -7,9 +7,10 @@ import { deleteSystemForm, listSystemForms } from "@/lib/medical-forms.functions
 import { canDeleteSystemForm } from "@/lib/system-medical-forms";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { FormEditor } from "@/components/medical-forms/FormEditor";
+import { AiGenerateFormDialog } from "@/components/medical-forms/AiGenerateFormDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Pencil, Plus, Shield, Trash2 } from "lucide-react";
+import { Pencil, Plus, Shield, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/medical-forms")({
@@ -44,6 +45,7 @@ function Page() {
   const qc = useQueryClient();
   // null = list, "" = new form, otherwise the form being edited.
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin", "system-medical-forms"],
     queryFn: () => list(),
@@ -83,8 +85,19 @@ function Page() {
             Shared forms every clinic can attach to its treatments. Edits apply to all clinics straight away.
           </p>
         </div>
-        <Button onClick={() => setEditingId("")}><Plus className="mr-2 h-4 w-4" />Add system form</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setAiOpen(true)}>
+            <Sparkles className="mr-2 h-4 w-4" />Generate with AI
+          </Button>
+          <Button onClick={() => setEditingId("")}><Plus className="mr-2 h-4 w-4" />Add system form</Button>
+        </div>
       </div>
+      <AiGenerateFormDialog
+        mode="system"
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        onCreated={(id, openEditor) => { refresh(); if (openEditor && id) setEditingId(id); }}
+      />
       <Card>
         <CardContent className="p-0">
           {isLoading ? (

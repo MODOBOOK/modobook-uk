@@ -74,6 +74,7 @@ function FormsPage() {
   const [newForm, setNewForm] = useState(false);
   const [catName, setCatName] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
+  const [systemAiOpen, setSystemAiOpen] = useState(false);
   const checkAdmin = useServerFn(amIAdmin);
   const [isAdmin, setIsAdmin] = useState(false);
   // Platform admins can edit the shared form itself: null = closed, "" = new.
@@ -176,7 +177,24 @@ function FormsPage() {
           <ShieldCheck className="mr-2 h-4 w-4" />Add system form (admin)
         </Button>
       )}
-      <AiGenerateFormDialog open={aiOpen} onOpenChange={setAiOpen} onCreated={refresh} />
+      {isAdmin && (
+        <Button variant="outline" className="w-full" onClick={() => setSystemAiOpen(true)}>
+          <Sparkles className="mr-2 h-4 w-4" />Generate system form with AI (admin)
+        </Button>
+      )}
+      <AiGenerateFormDialog
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        onCreated={(id, openEditor) => { refresh(); if (openEditor && id) setEditingId(id); }}
+      />
+      {isAdmin && (
+        <AiGenerateFormDialog
+          mode="system"
+          open={systemAiOpen}
+          onOpenChange={setSystemAiOpen}
+          onCreated={(id, openEditor) => { refresh(); if (openEditor && id) setSystemEditId(id); }}
+        />
+      )}
 
 
       {loading ? (

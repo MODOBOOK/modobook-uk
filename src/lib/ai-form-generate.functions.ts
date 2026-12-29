@@ -41,13 +41,15 @@ Element is one of:
 - { "type": "space" }
 
 RULES
-- Preserve the wording of the source form as closely as possible.
-- Group logically (About You, Medical History, Consent, Signature).
+- The practitioner's written instructions are the brief and ALWAYS take priority. Include every section, question, warning, answer option and piece of wording they ask for, in the order they give, and leave out anything they say to exclude. Where they give exact wording, use it word for word.
+- When a source form is attached, preserve its wording as closely as possible, then apply the written instructions on top.
+- When there is no source form, write a complete, clinically sensible form for a UK aesthetics clinic covering the purpose described: the relevant medical history, medications, allergies, contraindications and risk screening for that treatment, in plain patient-friendly language.
+- Group logically (About You, Medical History, Consent, Signature) unless the instructions name their own sections.
 - Yes/No questions -> "radio" with ["Yes","No"]. Multi-select -> "checkbox_group".
 - Long free-text answers -> "field" with fieldType "textarea".
 - Every question a patient must answer -> required: true.
 - If the source ends with a signature line, add a "signature" element.
-- Do NOT invent unrelated fields. Do NOT include ids (the app assigns them).
+- Do NOT add questions unrelated to the form's purpose. Do NOT include ids (the app assigns them).
 - Output ONLY the JSON object.
 
 PLAIN-ENGLISH WORDING (CRITICAL — applies to every user-visible string: "name", "description", step "title", element "text", "label", "placeholder", "helpText", "options"):
@@ -142,6 +144,28 @@ function sanitize(raw: any): { name: string; description: string; schema: { step
   return { name, description, schema: { steps } };
 }
 
+const MAX_INSTRUCTION_CHARS = 8000;
+
+/** The earlier draft as compact JSON without the app's ids, for the model to revise. */
+function draftForPrompt(prev: { name?: string; description?: string; schema?: unknown }): string {
+  const steps = Array.isArray((prev.schema as { steps?: unknown } | undefined)?.steps)
+    ? ((prev.schema as { steps: unknown[] }).steps)
+    : [];
+  const clean = steps.map((s) => {
+    const step = (s ?? {}) as { title?: unknown; elements?: unknown };
+    const elements = (Array.isArray(step.elements) ? step.elements : []).map((el) => {
+      const { id: _id, ...rest } = (el ?? {}) as Record<string, unknown>;
+      return rest;
+    });
+    return { title: typeof step.title === "string" ? step.title : "", elements };
+  });
+  return JSON.stringify({
+    name: typeof prev.name === "string" ? prev.name : "",
+    description: typeof prev.description === "string" ? prev.description : "",
+    schema: { steps: clean },
+  }).slice(0, 60_000);
+}
+
 export const generateFormFromUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: {
@@ -149,6 +173,10 @@ export const generateFormFromUpload = createServerFn({ method: "POST" })
     fileName?: string;
     files?: Array<{ dataUrl: string; name?: string }>;  // multiple files
     notes?: string;
+    /** A draft the AI produced earlier in this session, to be revised rather than restarted. */
+    previous?: { name?: string; description?: string; schema?: unknown };
+    /** What to change in `previous`. */
+    changes?: string;
   }) => i ?? {})
   .handler(async ({ data }) => {
     const apiKey = process.env.LOVABLE_API_KEY;
@@ -158,17 +186,30 @@ export const generateFormFromUpload = createServerFn({ method: "POST" })
     if (data.files?.length) files.push(...data.files);
     if (data.fileDataUrl) files.push({ dataUrl: data.fileDataUrl, name: data.fileName });
 
-    if (!files.length && !data.notes?.trim()) {
-      throw new Error("Upload a photo/PDF or type notes to describe the form.");
+    const notes = (data.notes ?? "").trim().slice(0, MAX_INSTRUCTION_CHARS);
+    const changes = (data.changes ?? "").trim().slice(0, MAX_INSTRUCTION_CHARS);
+    const previous = changes && data.previous ? draftForPrompt(data.previous) : "";
+
+    if (!files.length && !notes) {
+      throw new Error("Upload a photo/PDF or describe the form you want.");
     }
 
     const userContent: any[] = [];
-    const instruction = data.notes?.trim()
-      ? `Build a medical / consultation form by combining the attached source(s) into ONE cohesive form. Merge duplicate questions and keep a logical order. Additional notes from the practitioner:\n${data.notes.trim()}`
-      : files.length > 1
-        ? "Combine the attached forms into ONE cohesive JSON schema. Merge duplicate questions and keep a logical order."
-        : "Convert the attached form into the JSON schema.";
-    userContent.push({ type: "text", text: instruction });
+    const parts: string[] = [];
+    if (files.length > 1) {
+      parts.push("Combine the attached forms into ONE cohesive form. Merge duplicate questions and keep a logical order.");
+    } else if (files.length === 1) {
+      parts.push("Convert the attached form into the JSON schema.");
+    } else {
+      parts.push("Write a new medical / consultation form from the instructions below.");
+    }
+    if (notes) parts.push(`INSTRUCTIONS FROM THE PRACTITIONER (follow every point exactly):\n${notes}`);
+    if (previous) {
+      parts.push(
+        `You already produced this draft:\n${previous}\n\nCHANGES REQUESTED (apply these and keep everything else in the draft exactly as it is):\n${changes}`,
+      );
+    }
+    userContent.push({ type: "text", text: parts.join("\n\n") });
 
     for (const f of files) {
       const url = f.dataUrl;
