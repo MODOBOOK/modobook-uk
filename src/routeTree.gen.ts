@@ -57,6 +57,7 @@ import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminHairBeautyRouteImport } from './routes/_authenticated/admin.hair-beauty'
 import { Route as AuthenticatedAdminHealthRouteImport } from './routes/_authenticated/admin.health'
 import { Route as AuthenticatedAdminInsightsRouteImport } from './routes/_authenticated/admin.insights'
+import { Route as AuthenticatedAdminMedicalFormsRouteImport } from './routes/_authenticated/admin.medical-forms'
 import { Route as AuthenticatedAdminPractitionersRouteImport } from './routes/_authenticated/admin.practitioners'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardAboutRouteImport } from './routes/_authenticated/dashboard.about'
@@ -453,6 +454,12 @@ const AuthenticatedAdminInsightsRoute =
   AuthenticatedAdminInsightsRouteImport.update({
     id: '/insights',
     path: '/insights',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminMedicalFormsRoute =
+  AuthenticatedAdminMedicalFormsRouteImport.update({
+    id: '/medical-forms',
+    path: '/medical-forms',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminPractitionersRoute =
@@ -1388,6 +1395,7 @@ export interface FileRoutesByFullPath {
   '/admin/hair-beauty': typeof AuthenticatedAdminHairBeautyRoute
   '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/insights': typeof AuthenticatedAdminInsightsRoute
+  '/admin/medical-forms': typeof AuthenticatedAdminMedicalFormsRoute
   '/admin/practitioners': typeof AuthenticatedAdminPractitionersRouteWithChildren
   '/dashboard/about': typeof AuthenticatedDashboardAboutRoute
   '/dashboard/addons': typeof AuthenticatedDashboardAddonsRoute
@@ -1583,6 +1591,7 @@ export interface FileRoutesByTo {
   '/admin/hair-beauty': typeof AuthenticatedAdminHairBeautyRoute
   '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/insights': typeof AuthenticatedAdminInsightsRoute
+  '/admin/medical-forms': typeof AuthenticatedAdminMedicalFormsRoute
   '/dashboard/about': typeof AuthenticatedDashboardAboutRoute
   '/dashboard/addons': typeof AuthenticatedDashboardAddonsRoute
   '/dashboard/aftercare': typeof AuthenticatedDashboardAftercareRoute
@@ -1780,6 +1789,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/hair-beauty': typeof AuthenticatedAdminHairBeautyRoute
   '/_authenticated/admin/health': typeof AuthenticatedAdminHealthRoute
   '/_authenticated/admin/insights': typeof AuthenticatedAdminInsightsRoute
+  '/_authenticated/admin/medical-forms': typeof AuthenticatedAdminMedicalFormsRoute
   '/_authenticated/admin/practitioners': typeof AuthenticatedAdminPractitionersRouteWithChildren
   '/_authenticated/dashboard/about': typeof AuthenticatedDashboardAboutRoute
   '/_authenticated/dashboard/addons': typeof AuthenticatedDashboardAddonsRoute
@@ -1983,6 +1993,7 @@ export interface FileRouteTypes {
     | '/admin/hair-beauty'
     | '/admin/health'
     | '/admin/insights'
+    | '/admin/medical-forms'
     | '/admin/practitioners'
     | '/dashboard/about'
     | '/dashboard/addons'
@@ -2178,6 +2189,7 @@ export interface FileRouteTypes {
     | '/admin/hair-beauty'
     | '/admin/health'
     | '/admin/insights'
+    | '/admin/medical-forms'
     | '/dashboard/about'
     | '/dashboard/addons'
     | '/dashboard/aftercare'
@@ -2374,6 +2386,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/hair-beauty'
     | '/_authenticated/admin/health'
     | '/_authenticated/admin/insights'
+    | '/_authenticated/admin/medical-forms'
     | '/_authenticated/admin/practitioners'
     | '/_authenticated/dashboard/about'
     | '/_authenticated/dashboard/addons'
@@ -2920,6 +2933,13 @@ declare module '@tanstack/react-router' {
       path: '/insights'
       fullPath: '/admin/insights'
       preLoaderRoute: typeof AuthenticatedAdminInsightsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/medical-forms': {
+      id: '/_authenticated/admin/medical-forms'
+      path: '/medical-forms'
+      fullPath: '/admin/medical-forms'
+      preLoaderRoute: typeof AuthenticatedAdminMedicalFormsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/practitioners': {
@@ -4014,6 +4034,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminHairBeautyRoute: typeof AuthenticatedAdminHairBeautyRoute
   AuthenticatedAdminHealthRoute: typeof AuthenticatedAdminHealthRoute
   AuthenticatedAdminInsightsRoute: typeof AuthenticatedAdminInsightsRoute
+  AuthenticatedAdminMedicalFormsRoute: typeof AuthenticatedAdminMedicalFormsRoute
   AuthenticatedAdminPractitionersRoute: typeof AuthenticatedAdminPractitionersRouteWithChildren
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
@@ -4025,6 +4046,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminHairBeautyRoute: AuthenticatedAdminHairBeautyRoute,
   AuthenticatedAdminHealthRoute: AuthenticatedAdminHealthRoute,
   AuthenticatedAdminInsightsRoute: AuthenticatedAdminInsightsRoute,
+  AuthenticatedAdminMedicalFormsRoute: AuthenticatedAdminMedicalFormsRoute,
   AuthenticatedAdminPractitionersRoute:
     AuthenticatedAdminPractitionersRouteWithChildren,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,

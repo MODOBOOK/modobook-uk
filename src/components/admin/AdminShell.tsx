@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Shield, Users, ScrollText, Mail, BadgeCheck, LayoutDashboard, Activity, BarChart3 } from "lucide-react";
+import { Shield, Users, ScrollText, Mail, BadgeCheck, LayoutDashboard, Activity, BarChart3, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -7,6 +7,7 @@ const items = [
   { to: "/admin/insights", label: "Insights", icon: BarChart3 },
   { to: "/admin/health", label: "Health", icon: Activity },
   { to: "/admin/practitioners", label: "Practitioners", icon: Users },
+  { to: "/admin/medical-forms", label: "Medical forms", icon: ClipboardList },
   { to: "/admin/audit", label: "Audit log", icon: ScrollText },
   { to: "/admin/emails", label: "Emails", icon: Mail },
   { to: "/admin-prescribers", label: "Prescribers", icon: BadgeCheck },

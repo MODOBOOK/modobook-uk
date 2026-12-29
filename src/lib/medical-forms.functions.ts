@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { z } from "zod";
+import { canDeleteSystemForm } from "./system-medical-forms";
 
 async function __activeProfileId(supabase: any, userId: string) {
   const { activeProfileId } = await import("./clinic-context.server");
@@ -484,3 +486,136 @@ export const listRecentFormSubmissions = createServerFn({ method: "GET" })
   });
 
 
+
+
+/* ---------- System (shared) forms — platform admins only ---------- */
+async function assertPlatformAdmin(context: { supabase: any; userId: string }) {
+  const { data, error } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
+    _role: "admin",
+  });
+  if (error) throw error;
+  if (!data) throw new Error("Forbidden");
+}
+
+async function systemFormUsage(templateId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [links, sent] = await Promise.all([
+    supabaseAdmin
+      .from("treatment_medical_forms")
+      .select("template_id", { count: "exact", head: true })
+      .eq("template_id", templateId),
+    supabaseAdmin
+      .from("appointment_medical_forms")
+      .select("id", { count: "exact", head: true })
+      .eq("template_id", templateId),
+  ]);
+  if (links.error) throw links.error;
+  if (sent.error) throw sent.error;
+  return { treatments: links.count ?? 0, submissions: sent.count ?? 0 };
+}
+
+async function logSystemFormAction(
+  context: { supabase: any; userId: string },
+  action: string,
+  templateId: string,
+  name: string,
+) {
+  const { error } = await context.supabase.from("admin_audit_log").insert({
+    actor_user_id: context.userId,
+    target_profile_id: null,
+    action,
+    diff: { template_id: templateId, name },
+  });
+  if (error) console.error("system form audit failed", error.message);
+}
+
+export const listSystemForms = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertPlatformAdmin(context);
+    const { data, error } = await context.supabase
+      .from("medical_form_templates")
+      .select("id, name, description, validity, updated_at")
+      .eq("is_system", true)
+      .order("name");
+    if (error) throw error;
+    const rows = (data ?? []) as {
+      id: string; name: string; description: string | null; validity: string; updated_at: string;
+    }[];
+    return Promise.all(
+      rows.map(async (r) => ({ ...r, usage: await systemFormUsage(r.id) })),
+    );
+  });
+
+const systemFormInput = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+  validity: z.enum([
+    "always_required", "once_per_year", "once_per_6_months", "once_per_3_months", "once",
+  ]),
+  schema: z.object({
+    steps: z.array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string(),
+        elements: z.array(z.object({ id: z.string().min(1), type: z.string().min(1) }).passthrough()),
+      }),
+    ).min(1),
+  }),
+});
+
+export const saveSystemForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => systemFormInput.parse(i))
+  .handler(async ({ data, context }) => {
+    await assertPlatformAdmin(context);
+    const fields = {
+      name: data.name,
+      description: data.description ?? null,
+      validity: data.validity,
+      schema: data.schema as any,
+    };
+    if (data.id) {
+      const { data: rows, error } = await context.supabase
+        .from("medical_form_templates")
+        .update(fields)
+        .eq("id", data.id)
+        .eq("is_system", true)
+        .select("id");
+      if (error) throw error;
+      if (!rows?.length) throw new Error("System form not found");
+      await logSystemFormAction(context, "system_medical_form_update", data.id, data.name);
+      return { id: data.id };
+    }
+    const { data: row, error } = await context.supabase
+      .from("medical_form_templates")
+      .insert({ ...fields, profile_id: null, is_system: true, is_published: true })
+      .select("id")
+      .single();
+    if (error) throw error;
+    await logSystemFormAction(context, "system_medical_form_create", row.id, data.name);
+    return { id: row.id as string };
+  });
+
+export const deleteSystemForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertPlatformAdmin(context);
+    const usage = await systemFormUsage(data.id);
+    if (!canDeleteSystemForm(usage)) {
+      throw new Error("This form is in use by clinics or patients and can't be deleted.");
+    }
+    const { data: rows, error } = await context.supabase
+      .from("medical_form_templates")
+      .delete()
+      .eq("id", data.id)
+      .eq("is_system", true)
+      .select("id, name");
+    if (error) throw error;
+    if (!rows?.length) throw new Error("System form not found");
+    await logSystemFormAction(context, "system_medical_form_delete", data.id, rows[0]?.name ?? "");
+    return { ok: true };
+  });
