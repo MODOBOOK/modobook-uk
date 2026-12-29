@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isProfileField } from "@/lib/form-profile-fields";
 
 /* ============================================================
    Generate a medical form schema from an uploaded photo or PDF
@@ -30,7 +31,7 @@ Element is one of:
 - { "type": "heading",   "text": string, "level": 1|2|3 }
 - { "type": "paragraph", "text": string }
 - { "type": "info",      "text": string, "variant": "info"|"warning"|"success" }
-- { "type": "field",     "label": string, "fieldType": "text"|"email"|"tel"|"number"|"date"|"textarea", "required"?: boolean, "placeholder"?: string, "helpText"?: string }
+- { "type": "field",     "label": string, "fieldType": "text"|"email"|"tel"|"number"|"date"|"textarea", "required"?: boolean, "placeholder"?: string, "helpText"?: string, "profileField"?: "full_name"|"first_name"|"last_name"|"dob"|"phone"|"email"|"address"|"address_line1"|"address_line2"|"city"|"county"|"postcode" }
 - { "type": "select",    "label": string, "options": string[], "required"?: boolean }
 - { "type": "radio",     "label": string, "options": string[], "required"?: boolean }
 - { "type": "checkbox_group", "label": string, "options": string[], "required"?: boolean }
@@ -48,6 +49,7 @@ RULES
 - Yes/No questions -> "radio" with ["Yes","No"]. Multi-select -> "checkbox_group".
 - Long free-text answers -> "field" with fieldType "textarea".
 - Every question a patient must answer -> required: true.
+- When a "field" asks for the PATIENT'S OWN name, date of birth, phone number, email, address or postcode, set "profileField" to the matching value so the answer reaches their patient record ("address" for a whole address in one box; date of birth uses fieldType "date"). Never set it on questions about anyone else (GP, next of kin, emergency contact, the clinic).
 - If the source ends with a signature line, add a "signature" element.
 - Do NOT add questions unrelated to the form's purpose. Do NOT include ids (the app assigns them).
 - Output ONLY the JSON object.
@@ -121,7 +123,13 @@ function sanitize(raw: any): { name: string; description: string; schema: { step
     const title = typeof s?.title === "string" && s.title.trim() ? visibleText(s.title) : `Step ${i + 1}`;
     const elements = (Array.isArray(s?.elements) ? s.elements : [])
       .filter((el: any) => el && typeof el === "object" && ALLOWED_TYPES.has(el.type))
-      .map((el: any) => ({ ...cleanVisibleStrings(el), id: nid() }));
+      .map((el: any) => {
+        const { profileField, ...rest } = cleanVisibleStrings(el);
+        // Only a known patient detail, and only on a typed-answer question, is kept.
+        return el.type === "field" && isProfileField(profileField)
+          ? { ...rest, profileField, id: nid() }
+          : { ...rest, id: nid() };
+      });
     return { id: nid(), title, elements };
   }).filter((s) => s.elements.length > 0);
   if (steps.length === 0) {

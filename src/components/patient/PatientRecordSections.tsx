@@ -259,7 +259,7 @@ export function PatientRecordSections({ id, section, children }: { id: string; s
         </div>
         <div className="mt-2 flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50/60 p-2 text-xs text-blue-800">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>Address, postcode, DOB, phone and allergies are pulled over automatically when this patient completes a medical form.</span>
+          <span>Name, DOB, address, postcode, phone and email are filled in from this patient's medical forms when they are blank here. Details already on file are never replaced.</span>
         </div>
       </Section>
 

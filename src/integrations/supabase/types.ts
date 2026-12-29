@@ -10700,6 +10700,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      apply_medical_form_contact_details: {
+        Args: { p_client_id: string; p_details: Json; p_profile_id: string }
+        Returns: boolean
+      }
       approve_prescriber_clinic_visit: {
         Args: { p_id: string }
         Returns: boolean
@@ -11154,6 +11158,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      medical_form_clean_value: {
+        Args: { p_target: string; p_value: string }
+        Returns: string
+      }
+      medical_form_contact_details: {
+        Args: { p_response: Json; p_schema: Json }
+        Returns: Json
+      }
+      medical_form_parse_dob: { Args: { p_value: string }; Returns: string }
+      medical_form_profile_field: { Args: { p_label: string }; Returns: string }
       move_to_dlq: {
         Args: {
           dlq_name: string

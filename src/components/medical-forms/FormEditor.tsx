@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AiGenerateFormDialog } from "@/components/medical-forms/AiGenerateFormDialog";
+import { PROFILE_FIELDS, detectProfileField, profileFieldLabel, type ProfileFieldSetting } from "@/lib/form-profile-fields";
 
 /* ---------- Schema types ---------- */
 type ElType =
@@ -45,6 +46,8 @@ type FormElement = {
   text?: string;
   level?: 1 | 2 | 3;
   fieldType?: "text" | "email" | "tel" | "number" | "date" | "textarea";
+  /** Patient-profile detail this answer fills when blank there; unset = judged from the wording, "none" = never. */
+  profileField?: ProfileFieldSetting;
   variant?: "info" | "warning" | "success";
   max?: number;
   /** Conditional visibility: only show when answer to `showIfId` equals `equals` (string match, or contained for multi-choice). */
@@ -515,6 +518,7 @@ function ElementEditor({ element, siblings, onChange, onRemove, onMove, onDuplic
               <Input value={element.placeholder ?? ""} onChange={(e) => onChange({ placeholder: e.target.value })} placeholder="e.g. Type your answer here…" />
             </div>
           </div>
+          <ProfileFieldPicker element={element} onChange={onChange} />
         </div>
       )}
 
@@ -862,4 +866,37 @@ function PreviewElement({ el, value, onChange }: { el: FormElement; value: any; 
   return null;
 }
 
-
+/** Lets the practitioner choose which patient detail a question fills in on the patient's profile. */
+function ProfileFieldPicker({ element, onChange }: { element: FormElement; onChange: (patch: Partial<FormElement>) => void }) {
+  const detected = detectProfileField(element.label);
+  const setting = element.profileField;
+  const hint = setting === "none"
+    ? "This answer stays on the form only."
+    : setting
+      ? "Fills this detail on the patient's profile when it is blank there. Details already on file are never replaced."
+      : detected
+        ? `Automatic: fills ${profileFieldLabel(detected)} on the patient's profile when it is blank there.`
+        : "Automatic: this answer stays on the form only. Pick a detail to save it to the patient's profile.";
+  return (
+    <div className="space-y-1">
+      <Label className="text-[11px] text-muted-foreground">Save answer to patient profile</Label>
+      <Select
+        value={setting ?? "auto"}
+        onValueChange={(v) => {
+          if (v === "auto") onChange({ profileField: undefined });
+          else onChange({ profileField: v as ProfileFieldSetting });
+        }}
+      >
+        <SelectTrigger aria-label="Save answer to patient profile"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="auto">Automatic{detected ? ` (${profileFieldLabel(detected)})` : ""}</SelectItem>
+          {PROFILE_FIELDS.map((f) => (
+            <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+          ))}
+          <SelectItem value="none">Don't save to profile</SelectItem>
+        </SelectContent>
+      </Select>
+      <p className="text-[11px] text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
