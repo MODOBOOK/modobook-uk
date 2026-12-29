@@ -1,3 +1,7 @@
+## Admin system medical forms
+- [x] Add admin-only shared form management, protect in-use forms from deletion, and verify creation, review and deletion in preview
+- [x] Close the review's clinic-staff permission bypass with restrictive write policies; verify live definitions and regression tests
+
 ## Email campaign batches
 - [x] Campaigns reach up to 5,000 patients in batches of 500, one batch an hour, with pause, resume and stop
 - [ ] Raise marketing speed to 500 an hour (email_send_state.marketing_hourly_cap) — waits on Ryan confirming the workspace email allowance is 1,000 an hour
