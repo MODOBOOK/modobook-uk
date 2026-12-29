@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { isCategoryOpenToPatients, type LimitedCategory } from "@/lib/limited-category";
+import { chainLimitedState, isCategoryOpenToPatients, type LimitedCategory } from "@/lib/limited-category";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -917,7 +917,11 @@ export function ClinicPage({ data, view, slug }: { data: ClinicPageData; view: C
     <PackageBuilderCard
       key={b.id}
       builder={b}
-      treatments={treatments as unknown as { id: string; name: string; price: number | null; duration: number | null }[]}
+      treatments={
+        treatments.filter(
+          (t) => chainLimitedState(categories as unknown as LimitedCategory[], t.category_id, nowTs) !== "ended",
+        ) as unknown as { id: string; name: string; price: number | null; duration: number | null }[]
+      }
       slug={slug}
       brand={brand}
       accent={accent}

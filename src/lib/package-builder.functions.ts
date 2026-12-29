@@ -143,6 +143,15 @@ export const buildCustomPackage = createServerFn({ method: "POST" })
         qty: Math.min(s.qty, allowed.get(s.treatment_id)!.max_qty || 1),
       }));
     if (!cleaned.length) throw new Error("Nothing selected");
+    {
+      // Ended limited-time categories are archived, not deleted: neither the
+      // builder nor the treatments picked from it may come from one.
+      const { assertOfferStillOpen } = await import("./limited-category.server");
+      await assertOfferStillOpen(supabaseAdmin, builder.profile_id, {
+        treatmentIds: cleaned.map((s) => s.treatment_id),
+        categoryIds: [(builder as { category_id?: string | null }).category_id ?? null],
+      });
+    }
 
     const { data: treatments } = await supabaseAdmin
       .from("treatments").select("id, name, price, duration")
