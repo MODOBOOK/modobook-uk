@@ -6,10 +6,14 @@
  * both decide with this one calculation, so they can never disagree.
  *
  *  - Places are taken only by bookings made for that clinic day.
- *  - A clinic-wide block closes the time for everyone.
- *  - One practitioner being busy or off closes the time only for a patient who
- *    chose that practitioner. With "no preference" the time stays open while
- *    at least one practitioner who can take it is free.
+ *  - Blocked time (time off, holidays) never closes a visit made up only of
+ *    prescribing-clinic treatments: the prescriber is a separate person from
+ *    the clinic's own team, so their clinic runs whoever else is away.
+ *  - When the visit also includes an ordinary treatment, the team's diary
+ *    matters again: a clinic-wide block closes the time for everyone, and one
+ *    practitioner being busy or off closes it only for a patient who chose
+ *    that practitioner. With "no preference" the time stays open while at
+ *    least one practitioner who can take it is free.
  */
 export type ClinicDayBusy = {
   /** Minutes from midnight. */
@@ -51,6 +55,8 @@ export function clinicDayOpenTimes(args: {
   practitionerIds: string[];
   /** Length of everything being booked in this visit. */
   totalDuration: number;
+  /** True when every treatment in the visit is a prescribing-clinic one. */
+  clinicOnly: boolean;
 }): number[] {
   const { times, step, perTime } = clinicDayGrid(args.startMin, args.endMin, args.capacity);
   const places = Math.max(1, Math.floor(args.capacity) || 1);
@@ -58,7 +64,9 @@ export function clinicDayOpenTimes(args: {
     (b) => b.kind === "clinic" && b.start >= args.startMin && b.start < args.endMin,
   );
   if (clinic.length >= places) return [];
-  const others = args.busy.filter((b) => b.kind !== "clinic");
+  const others = args.busy.filter(
+    (b) => b.kind !== "clinic" && !(args.clinicOnly && b.kind === "block"),
+  );
   const hold = Math.max(1, Math.min(Math.round(step) || 1, args.totalDuration || 1));
   const team = Array.from(new Set(args.practitionerIds));
 

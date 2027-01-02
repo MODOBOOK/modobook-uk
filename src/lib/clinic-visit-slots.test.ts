@@ -16,6 +16,9 @@ const open = (over: Partial<Parameters<typeof clinicDayOpenTimes>[0]>) =>
     clinicDayOpenTimes({
       startMin: m("09:30"), endMin: m("10:00"), capacity: 6, busy: [],
       chosenPractitionerId: null, practitionerIds: ["callie", "rebecca"], totalDuration: 5,
+      // Most cases below are a prescribing clinic booked together with an
+      // ordinary treatment, where the team's diary still counts.
+      clinicOnly: false,
       ...over,
     }),
   );
@@ -60,4 +63,21 @@ test("8 places in 30 minutes: times are shared, and the clinic closes at 8", () 
     "18:35", "18:40", "18:45", "18:50", "18:55",
   ]);
   assert.deepEqual(open({ ...base, busy: [...four, ...four] }), []);
+});
+
+const SKIING = [item("00:00", "23:59", "callie", "block"), item("09:00", "20:00", "rebecca", "block")];
+test("prescribing clinic on its own: nobody's time off closes it", () => {
+  assert.deepEqual(open({ busy: SKIING, clinicOnly: true }), ALL);
+  assert.deepEqual(open({ busy: SKIING, clinicOnly: true, chosenPractitionerId: "rebecca" }), ALL);
+});
+test("prescribing clinic on its own: a clinic-wide block does not close it", () => {
+  assert.deepEqual(open({ busy: [item("00:00", "23:59", null, "block")], clinicOnly: true }), ALL);
+});
+test("prescribing clinic on its own: its places still fill up", () => {
+  const six = ALL.map((s) => item(s, s, "rebecca", "clinic"));
+  assert.deepEqual(open({ busy: [...SKIING, ...six.slice(0, 1)], clinicOnly: true }), ALL.slice(1));
+  assert.deepEqual(open({ busy: [...SKIING, ...six], clinicOnly: true }), []);
+});
+test("prescribing clinic booked with another treatment: time off still closes it", () => {
+  assert.deepEqual(open({ busy: SKIING, clinicOnly: false }), []);
 });

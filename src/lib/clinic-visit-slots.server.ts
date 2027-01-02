@@ -116,6 +116,8 @@ export async function clinicVisitStartOpen(args: {
     chosenPractitionerId: pid,
     practitionerIds: team ? Array.from(team) : [],
     totalDuration: args.totalDuration,
+    // Decided from the booking itself, never from what the browser claims.
+    clinicOnly: args.treatmentIds.length > 0 && args.treatmentIds.every((t) => clinicTreatments.has(t)),
   });
   return open.includes(toMin(args.startTime));
 }

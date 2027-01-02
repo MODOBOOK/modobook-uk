@@ -730,6 +730,9 @@ function MultiBookPage() {
         chosenPractitionerId,
         practitionerIds: eligiblePractIds ? Array.from(eligiblePractIds) : [],
         totalDuration,
+        // Time off never closes a visit that is only the prescribing clinic.
+        clinicOnly:
+          selectedTreatmentIds.length > 0 && selectedTreatmentIds.every((id) => clinicTreatmentIds.has(id)),
       }).map(fromMinutes);
       const n = new Date();
       const todayIso = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
@@ -791,7 +794,7 @@ function MultiBookPage() {
     }
     return out2;
 
-  }, [dayQuery.data, dayRules, totalDuration, locationId, minNoticeHours, date, smartTimes, visitWindows, chosenPractitionerId, eligiblePractIds, clinicVisitIds.join(",")]);
+  }, [dayQuery.data, dayRules, totalDuration, locationId, minNoticeHours, date, smartTimes, visitWindows, chosenPractitionerId, eligiblePractIds, clinicVisitIds.join(","), selectedTreatmentIds]);
 
   function paymentBookings() {
       const applicableIds = new Set(discount?.applies_to_treatment_ids ?? []);
