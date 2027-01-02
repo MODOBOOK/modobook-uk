@@ -1,3 +1,4 @@
+import { clinicDayOpenTimes, type ClinicDayBusy } from "@/lib/clinic-visit-slots";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { isFullName, FULL_NAME_MESSAGE, cleanPatientName } from "@/lib/patient-name";
 import { z } from "zod";
@@ -688,35 +689,48 @@ function MultiBookPage() {
     // clinic's usual diary don't. A 30 minute window with 6 places gives 6
     // start times, five minutes apart.
     if (visitWindow) {
+      // Wait for the day's diary rather than briefly offering taken times.
+      if (!dayQuery.data) return [];
       const start = toMinutes(visitWindow.start);
       const end = toMinutes(visitWindow.end);
-      const span = Math.max(0, end - start);
-      const count = Math.max(1, Math.floor(visitWindow.capacity));
-      // Keep the start times on a tidy 5 minute grid rather than an exact
-      // fraction of the window, so patients see 18:30 / 18:35 / 18:40 and not
-      // 18:36 / 18:41 / 18:47.
-      const rawStep = count > 1 ? span / count : span;
-      const step = Math.max(5, Math.floor(rawStep / 5) * 5);
-      const times: string[] = [];
-      for (let i = 0; i < count; i++) {
-        const t = start + step * i;
-        if (t >= end && i > 0) break;
-        times.push(fromMinutes(t));
-      }
-      // Anything already in the diary on that day is taken, so it can't be
-      // offered again — a prescribing clinic day is still one person at a time.
-      const hold = Math.max(1, Math.min(Math.round(step) || 1, totalDuration || 1));
-      let list = Array.from(new Set(times))
-        .sort()
-        .filter((s) => {
-          const t = toMinutes(s);
-          return !busy.some(
-            (b) =>
-              (!locationId || !b.locId || b.locId === locationId) &&
-              t < b.end &&
-              t + hold > b.start,
-          );
-        });
+      const here = (loc: string | null | undefined) => !locationId || !loc || loc === locationId;
+      // Places on a clinic day are taken only by bookings made for that day.
+      // Everything else in the diary closes a time only for the practitioner
+      // it belongs to (see clinic-visit-slots.ts, shared with the server).
+      const visitIdSet = new Set(Object.values(visitWindow.visitIds));
+      const clinicTreatmentIds = new Set(clinicVisitIds);
+      const clinicRows = (dayQuery.data.clinicBookings ?? []).filter((b) => {
+        if (!here(b.location_id)) return false;
+        if (b.clinic_visit_id && visitIdSet.has(b.clinic_visit_id)) return true;
+        const at = toMinutes(b.start_time);
+        return Boolean(b.treatment_id && clinicTreatmentIds.has(b.treatment_id) && at >= start && at < end);
+      });
+      const clinicRowIds = new Set(clinicRows.map((b) => b.id));
+      const dayBusy: ClinicDayBusy[] = [
+        ...clinicRows.map((b) => ({
+          start: toMinutes(b.start_time),
+          end: toMinutes(b.end_time),
+          practitionerId: b.practitioner_id,
+          kind: "clinic" as const,
+        })),
+        ...dayQuery.data.busy
+          .filter((b) => here(b.location_id) && !clinicRowIds.has((b as { id?: string }).id ?? ""))
+          .map((b) => ({
+            start: toMinutes(b.start_time),
+            end: toMinutes(b.end_time),
+            practitionerId: (b as { practitioner_id?: string | null }).practitioner_id ?? null,
+            kind: b.status === "blocked" ? ("block" as const) : ("appointment" as const),
+          })),
+      ];
+      let list = clinicDayOpenTimes({
+        startMin: start,
+        endMin: end,
+        capacity: visitWindow.capacity,
+        busy: dayBusy,
+        chosenPractitionerId,
+        practitionerIds: eligiblePractIds ? Array.from(eligiblePractIds) : [],
+        totalDuration,
+      }).map(fromMinutes);
       const n = new Date();
       const todayIso = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
       if (date === todayIso) {
@@ -777,7 +791,7 @@ function MultiBookPage() {
     }
     return out2;
 
-  }, [dayQuery.data, dayRules, totalDuration, locationId, minNoticeHours, date, smartTimes, visitWindows]);
+  }, [dayQuery.data, dayRules, totalDuration, locationId, minNoticeHours, date, smartTimes, visitWindows, chosenPractitionerId, eligiblePractIds, clinicVisitIds.join(",")]);
 
   function paymentBookings() {
       const applicableIds = new Set(discount?.applies_to_treatment_ids ?? []);

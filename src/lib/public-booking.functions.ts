@@ -481,7 +481,7 @@ export const getDayAvailability = createServerFn({ method: "GET" })
 
     const { data: appts } = await supabaseAdmin
       .from("appointments")
-      .select("id,start_time,end_time,location_id,practitioner_id,status,payment_status,payment_hold_expires_at")
+      .select("id,start_time,end_time,location_id,practitioner_id,status,payment_status,payment_hold_expires_at,treatment_id,clinic_visit_id")
       .eq("profile_id", data.profileId)
       .eq("scheduled_date", data.date)
       .neq("status", "cancelled");
@@ -492,16 +492,32 @@ export const getDayAvailability = createServerFn({ method: "GET" })
     // rows so they stop appearing on patient profiles and dashboards.
     const nowMs = Date.now();
     const expiredIds: string[] = [];
+    // Bookings for a prescriber clinic day take one of that day's places
+    // whoever they are with, so they are reported for every practitioner.
+    const clinicBookings: { id: string; start_time: string; end_time: string; location_id: string | null; practitioner_id: string | null; treatment_id: string | null; clinic_visit_id: string | null }[] = [];
     const activeAppts = (appts ?? []).filter((a) => {
-      if (!matchPract((a as { practitioner_id?: string | null }).practitioner_id)) return false;
       const held = (a as { payment_hold_expires_at?: string | null; id?: string }).payment_hold_expires_at;
       const paid = (a as { payment_status?: string }).payment_status === "paid";
       const pending = a.status === "pending";
-      if (!held || paid || !pending) return true;
-      if (new Date(held).getTime() > nowMs) return true;
-      const id = (a as { id?: string }).id;
-      if (id) expiredIds.push(id);
-      return false;
+      const live = !held || paid || !pending || new Date(held).getTime() > nowMs;
+      if (!live) {
+        const id = (a as { id?: string }).id;
+        if (id) expiredIds.push(id);
+        return false;
+      }
+      const row = a as { id: string; treatment_id?: string | null; clinic_visit_id?: string | null; practitioner_id?: string | null };
+      if (row.clinic_visit_id || (row.treatment_id && (data.treatmentIds ?? []).includes(row.treatment_id))) {
+        clinicBookings.push({
+          id: row.id,
+          start_time: a.start_time,
+          end_time: a.end_time,
+          location_id: a.location_id,
+          practitioner_id: row.practitioner_id ?? null,
+          treatment_id: row.treatment_id ?? null,
+          clinic_visit_id: row.clinic_visit_id ?? null,
+        });
+      }
+      return matchPract(row.practitioner_id);
     });
     if (expiredIds.length > 0) {
       await supabaseAdmin
@@ -547,7 +563,7 @@ export const getDayAvailability = createServerFn({ method: "GET" })
     const blockedBusy = (blockedTimes ?? [])
       .filter((b) => !b.location_id || !data.locationId || b.location_id === data.locationId)
       .filter((b) => matchPract((b as { practitioner_id?: string | null }).practitioner_id))
-      .map((b) => ({ start_time: b.start_time, end_time: b.end_time, location_id: b.location_id, status: "blocked" }));
+      .map((b) => ({ start_time: b.start_time, end_time: b.end_time, location_id: b.location_id, status: "blocked", practitioner_id: (b as { practitioner_id?: string | null }).practitioner_id ?? null }));
 
     // Overrides with a location only apply at that location; null = every location.
     const scopedOverrides = (overrides ?? [])
@@ -574,7 +590,7 @@ export const getDayAvailability = createServerFn({ method: "GET" })
       console.error("[getDayAvailability] associate room check failed", e);
     }
 
-    return { isBlocked, busy: [...paddedAppts, ...blockedBusy, ...roomBusy], overrides: openingOverrides };
+    return { isBlocked, busy: [...paddedAppts, ...blockedBusy, ...roomBusy], overrides: openingOverrides, clinicBookings };
 
 
   });
@@ -2195,15 +2211,41 @@ export const requestMultiBooking = createServerFn({ method: "POST" })
     }
     // Pre-check only when a practitioner was chosen (scoped to them); the
     // race check below verifies each line against its assigned practitioner.
+    // A prescriber clinic day has its own places, so those lines are checked
+    // against that day (below) instead of the ordinary diary.
+    const isClinicLine = (i: number) => Boolean(data.bookings[i]?.clinicVisitId);
     if (data.practitionerId) {
       await assertSlotAvailable({
         admin: supabaseAdmin,
         profileId: data.profileId,
         date: data.date,
-        ranges: multiRanges.map((r) => ({ ...r, practitionerId: data.practitionerId })),
+        ranges: multiRanges
+          .filter((_, i) => !isClinicLine(i))
+          .map((r) => ({ ...r, practitionerId: data.practitionerId })),
         locationId: data.locationId ?? null,
       });
     }
+    const clinicLines = data.bookings
+      .filter((b) => b.clinicVisitId)
+      .map((b) => ({ treatmentId: b.treatmentId, clinicVisitId: b.clinicVisitId as string }));
+    const clinicCheck = async (excludeIds: string[]) => {
+      if (clinicLines.length === 0) return true;
+      const { clinicVisitStartOpen } = await import("./clinic-visit-slots.server");
+      return clinicVisitStartOpen({
+        admin: supabaseAdmin,
+        sb,
+        profileId: data.profileId,
+        date: data.date,
+        startTime: data.startTime,
+        locationId: data.locationId ?? null,
+        practitionerId: data.practitionerId ?? null,
+        lines: clinicLines,
+        treatmentIds: data.bookings.map((b) => b.treatmentId),
+        totalDuration: data.bookings.reduce((sum, b) => sum + Number(b.durationMin || 0), 0),
+        excludeIds,
+      });
+    };
+    if (!(await clinicCheck([]))) throw new Error(SLOT_TAKEN_MESSAGE);
 
     let cursor = data.startTime;
     const created: { id: string; treatmentId: string }[] = [];
@@ -2300,14 +2342,15 @@ export const requestMultiBooking = createServerFn({ method: "POST" })
     }
 
     if (
-      await lostBookingRace({
+      (await lostBookingRace({
         admin: supabaseAdmin,
         profileId: data.profileId,
         date: data.date,
-        ranges: assignedRanges,
+        ranges: assignedRanges.filter((_, i) => !isClinicLine(i)),
         ownIds: created.map((c) => c.id),
         locationId: data.locationId ?? null,
-      })
+      })) ||
+      !(await clinicCheck(created.map((c) => c.id)))
     ) {
       await supabaseAdmin
         .from("appointments")

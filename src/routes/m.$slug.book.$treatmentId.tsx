@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useParams, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useParams, type ErrorComponentProps } from "@tanstack/react-router";
 import { OFFER_ENDED_MESSAGE } from "@/lib/limited-category";
 import { isFullName, FULL_NAME_MESSAGE, cleanPatientName } from "@/lib/patient-name";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +69,27 @@ export const Route = createFileRoute("/m/$slug/book/$treatmentId")({
     // survives new tabs, sign-in/sign-up redirects and in-app browsers.
     practitionerId: typeof search.practitionerId === "string" ? search.practitionerId : undefined,
   }),
-  loader: ({ params }) => getBookingContext({ data: { slug: params.slug, treatmentId: params.treatmentId } }),
+  loader: async ({ params, location }) => {
+    const ctx = await getBookingContext({ data: { slug: params.slug, treatmentId: params.treatmentId } });
+    // A prescribing clinic appointment can only be booked on the prescriber's
+    // clinic days, which the combined checkout knows about — this page only
+    // knows the ordinary diary, so it would show those days as unavailable.
+    const t = ctx.treatment as { requires_prescriber?: boolean | null; prescriber_routing?: string | null };
+    const search = location.search as { model?: string; locationId?: string; practitionerId?: string };
+    if (t.requires_prescriber === true && t.prescriber_routing === "clinic_visit" && !search.model) {
+      throw redirect({
+        to: "/m/$slug/book-multi",
+        params: { slug: params.slug },
+        search: {
+          ids: params.treatmentId,
+          ...(search.locationId ? { locationId: search.locationId } : {}),
+          ...(search.practitionerId ? { practitionerId: search.practitionerId } : {}),
+        },
+        replace: true,
+      });
+    }
+    return ctx;
+  },
   component: BookTreatmentPage,
   errorComponent: BookingUnavailable,
 });
