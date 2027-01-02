@@ -50,6 +50,21 @@ export async function clinicVisitStartOpen(args: {
   if (startMin >= endMin) return false;
   const capacity = Math.max(1, Math.min(...visits.map((v) => Number(v.capacity ?? 0) || 1)));
 
+  // Which of the booked treatments really are prescribing-clinic ones is read
+  // from the clinic's own services — a clinic day attached to an ordinary
+  // treatment by the caller must not borrow the clinic day's rules.
+  const { data: treatmentRows } = await args.admin
+    .from("treatments")
+    .select("id, requires_prescriber, prescriber_routing")
+    .eq("profile_id", args.profileId)
+    .in("id", args.treatmentIds.length ? args.treatmentIds : args.lines.map((l) => l.treatmentId));
+  const realClinicTreatments = new Set(
+    ((treatmentRows ?? []) as Array<{ id: string; requires_prescriber: boolean | null; prescriber_routing: string | null }>)
+      .filter((t) => t.requires_prescriber === true && t.prescriber_routing === "clinic_visit")
+      .map((t) => t.id),
+  );
+  if (args.lines.some((l) => !realClinicTreatments.has(l.treatmentId))) return false;
+
   const [{ data: profileRow }, { data: apptRows }, { data: blockRows }] = await Promise.all([
     args.admin
       .from("profiles")
@@ -117,7 +132,7 @@ export async function clinicVisitStartOpen(args: {
     practitionerIds: team ? Array.from(team) : [],
     totalDuration: args.totalDuration,
     // Decided from the booking itself, never from what the browser claims.
-    clinicOnly: args.treatmentIds.length > 0 && args.treatmentIds.every((t) => clinicTreatments.has(t)),
+    clinicOnly: args.treatmentIds.length > 0 && args.treatmentIds.every((t) => realClinicTreatments.has(t)),
   });
   return open.includes(toMin(args.startTime));
 }
